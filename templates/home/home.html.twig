@@ -1,36 +1,30 @@
 {% extends 'base.html.twig' %}
 
 {% block body %}
-    {% if defaultEvent is not empty %}
-        <h1 class="mb-4">{{ defaultEvent.name }}</h1>
-        <p>
-            Bienvenue sur l'application de gestion de badges pour l'événement {{ defaultEvent.name|title }}.
-            Cette application vous permet de créer, importer ou supprimer des badges.
-        </p>
+    {% if event %}
+        <h1 class="mb-4">{{ event.name|title }}</h1>
+        <p>Cette application vous permet de créer, importer ou supprimer les badges de cet événement.</p>
     {% else %}
-        <h1>Aucun événement sélectionné</h1>
+        <h1 class="mb-4">Aucun événement sélectionné</h1>
+        {% if is_granted('ROLE_ADMIN') %}
+            <p><a href="{{ path('eventsListPage') }}">Choisissez un événement</a>, puis sa catégorie de badges par défaut.</p>
+        {% endif %}
     {% endif %}
 
-    {% if tickets|length > 0 %}
-        <div class="row mt-5">
+    {% if tickets %}
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3 mt-3">
             {% for ticket in tickets %}
-                <div class="col-xs-12 col-sm-6 col-lg-4 col-xl-3 mb-2">
-                    <div class="card border-dark mb-3 mx-4 mx-sm-3 mx-md-0">
-                        <div class="card-header text-white bg-primary">
-                            <div class="d-flex align-items-center">
-                                <div class="mr-auto">{{ ticket.name|title }}</div>
-                            </div>
-                        </div>
+                <div class="col">
+                    <div class="card h-100 border-primary">
+                        <div class="card-header text-bg-primary">{{ ticket.name|title }}</div>
                         <div class="card-body text-center">
-                            <h1>{{ ticket.participants }}</h1>
+                            <a class="display-5 text-decoration-none stretched-link" href="{{ path('eventParticipantsByTicketPage', {eventID: event.id, ticketID: ticket.id}) }}" aria-label="{{ ticket.name|title }} : {{ ticket.participants }} badges">{{ ticket.participants }}</a>
                         </div>
                     </div>
                 </div>
             {% endfor %}
         </div>
-    {% else %}
-        <div class="alert alert-primary mt-4" role="alert">
-            Vous n'avez accès à aucune catégorie de badges pour l'événement en cours, veuillez vous rapprocher de votre contact pour obtenir les droits dont vous avez besoin.
-        </div>
+    {% elseif event %}
+        <div class="alert alert-primary mt-4">Vous n'avez accès à aucune catégorie de badges pour cet événement. Demandez les droits à votre contact.</div>
     {% endif %}
 {% endblock %}

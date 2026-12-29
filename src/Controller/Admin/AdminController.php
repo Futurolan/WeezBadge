@@ -1,74 +1,36 @@
 <?php
 
-
 namespace App\Controller\Admin;
 
-
-use App\Service\ParameterService;
-use Sensio\Bundle\FrameworkExtraBundle\Configuration\Security;
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use App\Controller\AppController;
+use App\Service\CurrentEvent;
+use App\Service\WeezeventCatalog;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\Routing\Attribute\Route;
+use Symfony\Component\Security\Http\Attribute\IsCsrfTokenValid;
+use Symfony\Component\Security\Http\Attribute\IsGranted;
 
-/**
- * Class adminController
- * @package App\Controller\Admin
- * @Security("is_granted('ROLE_ADMIN')")
- */
-class AdminController extends AbstractController
+#[IsGranted('ROLE_ADMIN')]
+final class AdminController extends AppController
 {
-
-    /**
-     * @Route("/admin", name="adminPage")
-     */
-    public function adminPage()
+    #[Route('/admin', name: 'adminPage', methods: ['GET'])]
+    public function index(): Response
     {
-        $modules = [];
-
-        if ( $this->isGranted('ROLE_ADMIN') ) {
-            $modules[] = [
-                'name' => "Événements",
-                'route' => 'eventsListPage',
-                'icon' => 'far fa-calendar-alt',
-            ];
-        }
-
-        if ( $this->isGranted('ROLE_SUPER_ADMIN') ) {
-            $modules[] = [
-                'name' => "Utilisateurs",
-                'route' => 'adminUsersListPage',
-                'icon' => 'fas fa-users-cog',
-            ];
-        }
-
-        if ( $this->isGranted('ROLE_SUPER_ADMIN') ) {
-            $modules[] = [
-                'name' => "Token API",
-                'route' => 'adminApiKeyPage',
-                'icon' => 'fas fa-key',
-            ];
-        }
-
-        return $this->render("admin/adminPage.html.twig", [
-            'modules' => $modules,
-        ]);
+        return $this->render('admin/adminPage.html.twig');
     }
 
-    /**
-     * @Route("/admin/setDefaultCategory", name="adminSetDefaultCategory")
-     * @param Request $request
-     * @param ParameterService $parameterService
-     * @return Response
-     * @Security("is_granted('ROLE_ADMIN')")
-     */
-    public function setDefaultCategory(Request $request, ParameterService $parameterService)
+    #[Route('/admin/setDefaultCategory', name: 'adminSetDefaultCategory', methods: ['POST'])]
+    #[IsCsrfTokenValid('default-category')]
+    public function setDefaultCategory(Request $request, CurrentEvent $currentEvent, WeezeventCatalog $catalog): Response
     {
-        $data = json_decode($request->getContent(), true);
-        if ( key_exists('eventID', $data) && key_exists('categoryID', $data) ) {
-            $parameterService->set($parameterService::DEFAULT_CATEGORY_NAME, $data);
-            return new Response(null, 204);
-        }
-        return new Response('Invalid Data', 500);
+        $eventId = $request->request->getString('eventID');
+        $categoryId = $request->request->getString('categoryID');
+        $category = $catalog->tickets($eventId)?->findCategory($categoryId) ?? throw $this->createNotFoundException();
+
+        $currentEvent->choose($eventId, $category->id);
+        $this->addFlash('success', \sprintf('« %s » est maintenant la catégorie par défaut.', $category->name));
+
+        return $this->redirectToRoute('eventTicketsListPage', ['eventID' => $eventId]);
     }
 }

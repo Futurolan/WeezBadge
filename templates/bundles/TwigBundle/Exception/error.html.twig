@@ -1,9 +1,7 @@
 {% extends 'base.html.twig' %}
 
 {% block body %}
-    <h1>Oops! An Error Occurred</h1>
-
-    <p>
-        Something is broken. Please let us know what you were doing when this error occurred. We will fix it as soon as possible. Sorry for any inconvenience caused.
-    </p>
+    <h1>Une erreur est survenue</h1>
+    <p>L'erreur a été enregistrée. Réessayez dans un instant.</p>
+    <a href="{{ path('homePage') }}">Retour à l'accueil</a>
 {% endblock %}

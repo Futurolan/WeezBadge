@@ -1,315 +1,131 @@
 <?php
 
-
 namespace App\Entity;
 
-use DateTime;
 use Doctrine\ORM\Mapping as ORM;
-use Exception;
-use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 
-/**
- * Class Log
- * @package App\Entity
- * @ORM\Entity()
- * @UniqueEntity("id")
- */
+/** Qui a créé et supprimé chaque badge. */
+#[ORM\Entity]
+#[ORM\Table(name: 'log')]
+#[ORM\UniqueConstraint(name: 'UNIQ_8F3F68C536802B0F', columns: ['participantid'])]
 class Log
 {
-    /**
-     * @var integer
-     * @ORM\Id()
-     * @ORM\GeneratedValue()
-     * @ORM\Column(type="integer")
-     */
-    private $id;
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    private ?int $id = null;
 
-    /**
-     * @var integer
-     * @ORM\Column(type="integer")
-     */
-    private $createdID;
+    #[ORM\Column(name: 'created_id')]
+    private int $createdId;
 
-    /**
-     * @var string
-     * @ORM\Column(type="string", length=180)
-     */
-    private $createdEmail;
+    #[ORM\Column(length: 180)]
+    private string $createdEmail;
 
-    /**
-     * @var string|null
-     * @ORM\Column(type="string", length=180, nullable=true)
-     */
-    private $createdName;
+    #[ORM\Column(length: 180, nullable: true)]
+    private ?string $createdName;
 
-    /**
-     * @var DateTime
-     * @ORM\Column(type="datetime")
-     */
-    private $createdDate;
+    #[ORM\Column]
+    private \DateTimeImmutable $createdDate;
 
-    /**
-     * @var integer
-     * @ORM\Column(type="integer", nullable=true)
-     */
-    private $deletedID;
+    #[ORM\Column(name: 'deleted_id', nullable: true)]
+    private ?int $deletedId = null;
 
-    /**
-     * @var string|null
-     * @ORM\Column(type="string", length=180, nullable=true)
-     */
-    private $deletedEmail;
+    #[ORM\Column(length: 180, nullable: true)]
+    private ?string $deletedEmail = null;
 
-    /**
-     * @var string|null
-     * @ORM\Column(type="string", length=180, nullable=true)
-     */
-    private $deletedName;
+    #[ORM\Column(length: 180, nullable: true)]
+    private ?string $deletedName = null;
 
-    /**
-     * @var DateTime|null
-     * @ORM\Column(type="datetime", nullable=true)
-     */
-    private $deletedDate;
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $deletedDate = null;
 
-    /**
-     * @var integer
-     * @ORM\Column(type="integer")
-     */
-    private $eventID;
-
-    /**
-     * @var integer
-     * @ORM\Column(type="integer")
-     */
-    private $ticketID;
-
-    /**
-     * @var integer
-     * @ORM\Column(name="participantid", type="integer", unique=true)
-     */
-    private $participantID;
-
-    /**
-     * @var string|null
-     * @ORM\Column(type="string", length=64, nullable=true)
-     */
-    private $hash;
-
-    /**
-     * Log constructor.
-     * @throws Exception
-     */
-    public function __construct()
-    {
-        $this->createdDate = new DateTime();
+    public function __construct(
+        User $author,
+        #[ORM\Column(name: 'event_id')]
+        private int $eventId,
+        #[ORM\Column(name: 'ticket_id')]
+        private int $ticketId,
+        #[ORM\Column(name: 'participantid')]
+        private int $participantId,
+        #[ORM\Column(length: 64, nullable: true)]
+        private ?string $hash = null,
+    ) {
+        $this->createdId = (int) $author->getId();
+        $this->createdEmail = $author->getEmail();
+        $this->createdName = $author->getName();
+        $this->createdDate = new \DateTimeImmutable();
     }
 
-    /**
-     * @return int
-     */
-    public function getId(): int
+    public function markDeleted(User $author): void
+    {
+        $this->deletedId = (int) $author->getId();
+        $this->deletedEmail = $author->getEmail();
+        $this->deletedName = $author->getName();
+        $this->deletedDate = new \DateTimeImmutable();
+    }
+
+    public function getId(): ?int
     {
         return $this->id;
     }
 
-    /**
-     * @param int $id
-     */
-    public function setId(int $id): void
+    public function getCreatedId(): int
     {
-        $this->id = $id;
+        return $this->createdId;
     }
 
-    /**
-     * @return int
-     */
-    public function getCreatedID(): int
-    {
-        return $this->createdID;
-    }
-
-    /**
-     * @param int $createdID
-     */
-    public function setCreatedID(int $createdID): void
-    {
-        $this->createdID = $createdID;
-    }
-
-    /**
-     * @return string
-     */
     public function getCreatedEmail(): string
     {
         return $this->createdEmail;
     }
 
-    /**
-     * @param string $createdEmail
-     */
-    public function setCreatedEmail(string $createdEmail): void
-    {
-        $this->createdEmail = $createdEmail;
-    }
-
-    /**
-     * @return string|null
-     */
     public function getCreatedName(): ?string
     {
         return $this->createdName;
     }
 
-    /**
-     * @param string|null $createdName
-     */
-    public function setCreatedName(?string $createdName): void
-    {
-        $this->createdName = $createdName;
-    }
-
-    /**
-     * @return DateTime
-     */
-    public function getCreatedDate(): DateTime
+    public function getCreatedDate(): \DateTimeImmutable
     {
         return $this->createdDate;
     }
 
-    /**
-     * @param DateTime $createdDate
-     */
-    public function setCreatedDate(DateTime $createdDate): void
+    public function getDeletedId(): ?int
     {
-        $this->createdDate = $createdDate;
+        return $this->deletedId;
     }
 
-    /**
-     * @return int
-     */
-    public function getDeletedID(): int
-    {
-        return $this->deletedID;
-    }
-
-    /**
-     * @param int $deletedID
-     */
-    public function setDeletedID(int $deletedID): void
-    {
-        $this->deletedID = $deletedID;
-    }
-
-    /**
-     * @return string|null
-     */
     public function getDeletedEmail(): ?string
     {
         return $this->deletedEmail;
     }
 
-    /**
-     * @param string|null $deletedEmail
-     */
-    public function setDeletedEmail(?string $deletedEmail): void
-    {
-        $this->deletedEmail = $deletedEmail;
-    }
-
-    /**
-     * @return string|null
-     */
     public function getDeletedName(): ?string
     {
         return $this->deletedName;
     }
 
-    /**
-     * @param string|null $deletedName
-     */
-    public function setDeletedName(?string $deletedName): void
-    {
-        $this->deletedName = $deletedName;
-    }
-
-    /**
-     * @return DateTime|null
-     */
-    public function getDeletedDate(): ?DateTime
+    public function getDeletedDate(): ?\DateTimeImmutable
     {
         return $this->deletedDate;
     }
 
-    /**
-     * @param DateTime|null $deletedDate
-     */
-    public function setDeletedDate(?DateTime $deletedDate): void
+    public function getEventId(): int
     {
-        $this->deletedDate = $deletedDate;
+        return $this->eventId;
     }
 
-    /**
-     * @return int
-     */
-    public function getEventID(): int
+    public function getTicketId(): int
     {
-        return $this->eventID;
+        return $this->ticketId;
     }
 
-    /**
-     * @param int $eventID
-     */
-    public function setEventID(int $eventID): void
+    public function getParticipantId(): int
     {
-        $this->eventID = $eventID;
+        return $this->participantId;
     }
 
-    /**
-     * @return int
-     */
-    public function getTicketID(): int
-    {
-        return $this->ticketID;
-    }
-
-    /**
-     * @param int $ticketID
-     */
-    public function setTicketID(int $ticketID): void
-    {
-        $this->ticketID = $ticketID;
-    }
-
-    /**
-     * @return int
-     */
-    public function getParticipantID(): int
-    {
-        return $this->participantID;
-    }
-
-    /**
-     * @param int $participantID
-     */
-    public function setParticipantID(int $participantID): void
-    {
-        $this->participantID = $participantID;
-    }
-
-    /**
-     * @return string|null
-     */
     public function getHash(): ?string
     {
         return $this->hash;
-    }
-
-    /**
-     * @param string|null $hash
-     */
-    public function setHash(?string $hash): void
-    {
-        $this->hash = $hash;
     }
 }

@@ -2,37 +2,16 @@
 
 {% block body %}
     <h1 class="mb-4">Importer une liste</h1>
-
-    <div class="alert alert-primary mb-4" role="alert">
-        <p>
-            Cette page vous permet d'importer des badges par lot.
-            Seuls les éléments valides seront importés, tous les badges de la liste ne disposant pas des informations attendues (soit incomplètes, soit erronnées) seront ignorés.
-        </p>
-        <p class="mb-0">Le format attendu est le CSV (séparateur virgule ou point-virgule), les champs avec étoile sont obligatoires :</p>
+    <div class="alert alert-primary">
+        <p>Collez une liste au format CSV, avec des virgules ou des points-virgules. Les champs marqués d'une étoile sont obligatoires :</p>
         <p><code>nom*,prenom*,pseudo,societe,fonction,mail*</code></p>
-
-        <p class="mb-0">Une page de vérification sera présentée avant la génération des badges.</p>
+        <p class="mb-0">Une page de vérification s'affiche avant la création des badges. Les lignes incomplètes ou erronées y sont signalées et ignorées.</p>
     </div>
-
-    {{ form_start(importForm, {'attr': {'novalidate': 'novalidate'}}) }}
-    <div class="row mb-5">
-        <div class="d-none">
-            {{ form_row(importForm.eventID) }}
-        </div>
-        <div class="col-12">
-            {{ form_row(importForm.ticketID) }}
-        </div>
-        <div class="col-12">
-            {{ form_row(importForm.csv, {
-                attr: {'rows': 10}
-            }) }}
-        </div>
-        <div class="col-12">
-            {{ form_row(importForm.notify) }}
-        </div>
-        <div class="col-12 my-3">
-            <button type="submit" class="btn btn-primary" formnovalidate>Importer les badges</button>
-        </div>
-    </div>
-    {{ form_end(importForm) }}
+    {{ form_start(form, {action: path('importBadgesPage')}) }}
+        {{ form_errors(form) }}
+        {{ form_row(form.ticketId) }}
+        {{ form_row(form.csv) }}
+        {{ form_row(form.notify) }}
+        <button class="btn btn-primary">Vérifier la liste</button>
+    {{ form_end(form) }}
 {% endblock %}

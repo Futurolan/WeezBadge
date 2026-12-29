@@ -1,0 +1,65 @@
+# Production. Copiez .env.prod.example vers .env.prod.local, remplissez-le, puis :
+#   docker compose -f compose.prod.yaml --env-file .env.prod.local up -d --build
+name: weezbadge
+
+services:
+  app:
+    build:
+      context: .
+      target: prod
+    image: weezbadge:prod
+    restart: unless-stopped
+    environment:
+      APP_SECRET: ${APP_SECRET:?}
+      DATABASE_URL: mysql://weezbadge:${DB_PASSWORD:?}@db:3306/weezbadge?serverVersion=11.8.0-MariaDB&charset=utf8mb4
+      DEFAULT_URI: https://${APP_HOST:?}
+      SYMFONY_TRUSTED_HOSTS: ^(${APP_HOST:?}|127\.0\.0\.1)$$
+      # Le HTTPS est assuré par le service « https » ci-dessous ou par votre propre reverse proxy.
+      SYMFONY_TRUSTED_PROXIES: private_ranges
+      SYMFONY_TRUSTED_HEADERS: x-forwarded-for,x-forwarded-proto,x-forwarded-port
+      OAUTH_GOOGLE_CLIENT_ID: ${OAUTH_GOOGLE_CLIENT_ID:?}
+      OAUTH_GOOGLE_CLIENT_SECRET: ${OAUTH_GOOGLE_CLIENT_SECRET:?}
+      WEEZEVENT_API_KEY: ${WEEZEVENT_API_KEY:?}
+      WEEZEVENT_USERNAME: ${WEEZEVENT_USERNAME:?}
+      WEEZEVENT_PASSWORD: ${WEEZEVENT_PASSWORD:?}
+      SUPER_ADMIN_EMAIL: ${SUPER_ADMIN_EMAIL:?}
+      FOOTER_TEXT: ${FOOTER_TEXT:-WeezBadge}
+      RUN_MIGRATIONS: 1
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # Facultatif : HTTPS automatique (Let's Encrypt). Activé par COMPOSE_PROFILES=https.
+  https:
+    image: caddy:2
+    profiles: [https]
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${APP_HOST:?} --to app:8080
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy:/data
+    depends_on: [app]
+
+  db:
+    image: mariadb:11.8
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: weezbadge
+      MARIADB_USER: weezbadge
+      MARIADB_PASSWORD: ${DB_PASSWORD:?}
+      MARIADB_RANDOM_ROOT_PASSWORD: 1
+    volumes:
+      - db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  db:
+  caddy:

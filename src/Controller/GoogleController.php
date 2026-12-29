@@ -1,51 +1,23 @@
 <?php
 
-
 namespace App\Controller;
 
-
 use KnpU\OAuth2ClientBundle\Client\ClientRegistry;
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\HttpFoundation\RedirectResponse;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\Routing\Annotation\Route;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
 
-/**
- * Class GoogleController
- * @package App\Controller
- */
-class GoogleController extends AbstractController
+final class GoogleController extends AppController
 {
-    /**
-     * Link to this controller to start the "connect" process
-     *
-     * @Route("/connect/google", name="connect_google_start")
-     * @param ClientRegistry $clientRegistry
-     * @return RedirectResponse
-     */
-    public function connectAction(ClientRegistry $clientRegistry)
+    #[Route('/connect/google', name: 'connect_google_start', methods: ['GET'])]
+    public function start(ClientRegistry $clients): Response
     {
-        return $clientRegistry
-            ->getClient('google') // key used in config/packages/knpu_oauth2_client.yaml
-            ->redirect([
-                'email', 'profile' // the scopes you want to access
-            ])
-            ;
+        return $clients->getClient('google')->redirect(['openid', 'email', 'profile'], []);
     }
 
-    /**
-     * After going to Facebook, you're redirected back here
-     * because this is the "redirect_route" you configured
-     * in config/packages/knpu_oauth2_client.yaml
-     *
-     * @Route("/connect/google/check", name="connect_google_check")
-     * @param Request $request
-     * @param ClientRegistry $clientRegistry
-     * @return RedirectResponse
-     */
-    public function connectCheckAction(Request $request, ClientRegistry $clientRegistry)
+    /** Adresse de retour de Google, traitée par GoogleAuthenticator. */
+    #[Route('/connect/google/check', name: 'connect_google_check', methods: ['GET'])]
+    public function check(): Response
     {
         return $this->redirectToRoute('homePage');
     }
-
 }

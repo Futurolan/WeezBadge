@@ -1,0 +1,21 @@
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
+    {% for participant in participants %}
+        {% set name = (participant.firstName ~ ' ' ~ participant.lastName|upper)|trim ?: 'Sans nom' %}
+        {% set route = {eventID: eventId, ticketID: ticket.id, participantID: participant.id} %}
+        <div class="col">
+            <div class="card h-100">
+                <div class="card-header text-bg-primary d-flex align-items-center gap-1">
+                    <span class="me-auto">{{ name }}</span>
+                    <a href="{{ path('getPdfBadge', route) }}" class="btn btn-sm btn-light" title="Télécharger le badge" aria-label="Télécharger le badge de {{ name }}"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></a>
+                    <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#deleteModal" data-url="{{ path('deleteParticipant', route) }}" data-name="{{ name }}" title="Supprimer le badge" aria-label="Supprimer le badge de {{ name }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
+                </div>
+                <div class="card-body">
+                    {% for answer in participant.extraAnswers %}
+                        <div>{{ answer.label }} : {{ answer.value }}</div>
+                    {% endfor %}
+                </div>
+                <div class="card-footer small text-body-secondary">{{ participant.id }}{{ participant.createdAt ? ' - ' ~ participant.createdAt|date('d/m/Y H:i') }}</div>
+            </div>
+        </div>
+    {% endfor %}
+</div>

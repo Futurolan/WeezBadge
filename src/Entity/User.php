@@ -2,268 +2,158 @@
 
 namespace App\Entity;
 
+use App\Repository\UserRepository;
+use App\Security\Level;
+use App\Security\TicketAccess;
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
+use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Validator\Constraints as Assert;
 
-/**
- * @ORM\Entity(repositoryClass="App\Repository\UserRepository")
- */
+#[ORM\Entity(repositoryClass: UserRepository::class)]
+#[ORM\Table(name: 'user')]
+#[ORM\UniqueConstraint(name: 'UNIQ_8D93D649E7927C74', columns: ['email'])]
+#[ORM\UniqueConstraint(name: 'uniq_user_google_id', columns: ['google_id'])]
+#[UniqueEntity('email', message: 'Un utilisateur a déjà cette adresse.')]
 class User implements UserInterface
 {
-    const ROLE_MAPPING = [
-        'ROLE_SUPER_ADMIN' => "Super Admin",
-        'ROLE_ADMIN' => "Admin",
-        'ROLE_USER' => "User",
-    ];
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    private ?int $id = null;
 
-    /**
-     * @var integer
-     * @ORM\Id()
-     * @ORM\GeneratedValue()
-     * @ORM\Column(type="integer")
-     */
-    private $id;
+    #[ORM\Column(length: 180)]
+    #[Assert\NotBlank(message: "L'adresse e-mail est obligatoire.")]
+    #[Assert\Email(message: "L'adresse e-mail est invalide.")]
+    #[Assert\Length(max: 180)]
+    private string $email = '';
 
-    /**
-     * @var string
-     * @ORM\Column(type="string", length=180, unique=true)
-     * @Assert\NotBlank()
-     * @Assert\Email(message = "The email '{{ value }}' is not a valid email.")
-     */
-    private $email;
+    #[ORM\Column(length: 180)]
+    #[Assert\NotBlank(message: 'Le nom est obligatoire.')]
+    #[Assert\Length(max: 180)]
+    private string $name = '';
 
-    /**
-     * @var string
-     * @ORM\Column(type="string", length=180)
-     * @Assert\NotBlank()
-     */
-    private $name;
+    #[ORM\Column(length: 180, nullable: true)]
+    private ?string $givenName = null;
 
-    /**
-     * @var string
-     * @ORM\Column(type="string", length=180, nullable=true)
-     */
-    private $givenName;
+    #[ORM\Column(length: 180, nullable: true)]
+    private ?string $familyName = null;
 
-    /**
-     * @var string
-     * @ORM\Column(type="string", length=180, nullable=true)
-     */
-    private $familyName;
+    #[ORM\Column(length: 999, nullable: true)]
+    private ?string $pictureUrl = null;
 
-    /**
-     * @var string
-     * @ORM\Column(type="string", length=999, nullable=true)
-     */
-    private $pictureUrl;
+    /** Conservé pour les données existantes ; Google ne le fournit plus toujours. */
+    #[ORM\Column(length: 5, nullable: true)]
+    private ?string $locale = null;
 
-    /**
-     * @var string
-     * @ORM\Column(type="string", length=5, nullable=true)
-     */
-    private $locale;
+    /** Identifiant Google stable, enregistré à la première connexion. */
+    #[ORM\Column(length: 64, nullable: true)]
+    private ?string $googleId = null;
 
-    /**
-     * @ORM\Column(type="json")
-     * @Assert\NotBlank()
-     */
-    private $roles = [];
+    /** @var list<string> */
+    #[ORM\Column(type: Types::JSON)]
+    private array $roles = [Level::User->value];
 
-    /**
-     * @return int|null
-     */
     public function getId(): ?int
     {
         return $this->id;
     }
 
-    /**
-     * @return string|null
-     */
-    public function getEmail(): ?string
+    public function getEmail(): string
     {
         return $this->email;
     }
 
-    /**
-     * @param string $email
-     * @return User
-     */
-    public function setEmail(string $email): self
+    public function setEmail(?string $email): void
     {
-        $this->email = $email;
-
-        return $this;
-    }
-
-    /**
-     * A visual identifier that represents this user.
-     *
-     * @see UserInterface
-     */
-    public function getUsername(): string
-    {
-        return (string) $this->email;
-    }
-
-    /**
-     * @see UserInterface
-     */
-    public function getRoles(): array
-    {
-        $roles = $this->roles;
-
-        // guarantee every user at least has ROLE_USER
-        if (empty($roles)) {
-            $roles[] = 'ROLE_USER';
+        $email = mb_strtolower(trim((string) $email));
+        if ($email !== mb_strtolower($this->email)) {
+            // Nouvelle adresse : c'est un autre compte Google qui se connectera.
+            $this->googleId = null;
         }
-
-        return array_unique($roles);
+        $this->email = $email;
     }
 
-    /**
-     * @param $roles
-     * @return User
-     */
-    public function setRoles($roles): self
+    /** @return non-empty-string */
+    public function getUserIdentifier(): string
     {
-        if ( is_null($roles) ) { $roles = []; }
-        if ( is_string($roles) ) { $roles = [$roles]; }
-
-        if (count($roles) > 1 && in_array('ROLE_SUPER_ADMIN', $roles) ) {$roles = ['ROLE_SUPER_ADMIN'];}
-        if (count($roles) > 1 && in_array('ROLE_ADMIN', $roles) ) {$roles = ['ROLE_ADMIN'];}
-
-        $this->roles = $roles;
-        return $this;
+        return '' !== $this->email ? $this->email : throw new \LogicException('Utilisateur sans adresse e-mail.');
     }
 
-    /**
-     * @see UserInterface
-     */
-    public function getPassword()
-    {
-        // not needed for apps that do not check user passwords
-    }
-
-    /**
-     * @see UserInterface
-     */
-    public function getSalt()
-    {
-        // not needed for apps that do not check user passwords
-    }
-
-    /**
-     * @see UserInterface
-     */
-    public function eraseCredentials()
-    {
-        // If you store any temporary, sensitive data on the user, clear it here
-        // $this->plainPassword = null;
-    }
-
-    /**
-     * @return null|string
-     */
-    public function getName(): ?string
+    public function getName(): string
     {
         return $this->name;
     }
 
-    /**
-     * @param string $name
-     * @return User
-     */
-    public function setName(string $name): User
+    public function setName(?string $name): void
     {
-        $this->name = $name;
-        return $this;
+        $this->name = trim((string) $name);
     }
 
-    /**
-     * @return string
-     */
-    public function getGivenName(): string
-    {
-        return $this->givenName;
-    }
-
-    /**
-     * @param string $givenName
-     * @return User
-     */
-    public function setGivenName(string $givenName): User
-    {
-        $this->givenName = $givenName;
-        return $this;
-    }
-
-    /**
-     * @return string
-     */
-    public function getFamilyName(): string
-    {
-        return $this->familyName;
-    }
-
-    /**
-     * @param string $familyName
-     * @return User
-     */
-    public function setFamilyName(string $familyName): User
-    {
-        $this->familyName = $familyName;
-        return $this;
-    }
-
-    /**
-     * @return null|string
-     */
     public function getPictureUrl(): ?string
     {
         return $this->pictureUrl;
     }
 
-    /**
-     * @param string $pictureUrl
-     * @return User
-     */
-    public function setPictureUrl(string $pictureUrl): User
+    public function getGoogleId(): ?string
     {
-        $this->pictureUrl = $pictureUrl;
-        return $this;
+        return $this->googleId;
     }
 
-    /**
-     * @return string
-     */
-    public function getLocale(): string
+    public function linkGoogleAccount(string $googleId, ?string $name, ?string $pictureUrl): void
     {
-        return $this->locale;
-    }
-
-    /**
-     * @param string $locale
-     * @return User
-     */
-    public function setLocale(string $locale): User
-    {
-        $this->locale = $locale;
-        return $this;
-    }
-
-    /**
-     * @return array
-     */
-    public function getReadableRoles(): array
-    {
-        $readableRoles = [];
-        foreach($this->getRoles() as $role) {
-            if ( key_exists($role, self::ROLE_MAPPING) ) {
-                $readableRoles[] = self::ROLE_MAPPING[$role];
-            }
+        $this->googleId = $googleId;
+        if (null !== $name && '' !== trim($name)) {
+            $this->name = mb_substr(trim($name), 0, 180);
         }
-        return $readableRoles;
+        $this->pictureUrl = null !== $pictureUrl && str_starts_with($pictureUrl, 'https://') && \strlen($pictureUrl) < 1000 ? $pictureUrl : null;
+    }
+
+    public function unlinkGoogleAccount(): void
+    {
+        $this->googleId = null;
+    }
+
+    public function getRoles(): array
+    {
+        return array_values(array_unique([Level::User->value, ...$this->roles]));
+    }
+
+    public function getLevel(): Level
+    {
+        return match (true) {
+            \in_array(Level::SuperAdmin->value, $this->roles, true) => Level::SuperAdmin,
+            \in_array(Level::Admin->value, $this->roles, true) => Level::Admin,
+            default => Level::User,
+        };
+    }
+
+    /** Les droits par catégorie ne concernent que le niveau « utilisateur ». */
+    public function setLevel(Level $level): void
+    {
+        $this->roles = Level::User === $level
+            ? [Level::User->value, ...$this->getTicketRoles()]
+            : [$level->value];
+    }
+
+    /** @return list<string> */
+    public function getTicketRoles(): array
+    {
+        return array_values(array_filter($this->roles, TicketAccess::isTicketRole(...)));
+    }
+
+    /** @param list<TicketAccess> $accesses */
+    public function setTicketAccesses(array $accesses): void
+    {
+        if (Level::User !== $this->getLevel()) {
+            throw new \LogicException('Un admin a déjà accès à toutes les catégories.');
+        }
+        $this->roles = [Level::User->value, ...array_map(static fn (TicketAccess $access) => $access->role(), $accesses)];
+    }
+
+    #[\Deprecated]
+    public function eraseCredentials(): void
+    {
     }
 }

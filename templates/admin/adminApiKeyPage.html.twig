@@ -1,36 +1,12 @@
 {% extends 'base.html.twig' %}
 
 {% block body %}
-    <h1 class="mb-4">Token API</h1>
-    {{ form_start(apiKeyForm) }}
-    {{ form_row(apiKeyForm.apiToken) }}
-    <a href="{{ path('adminPage') }}" class="btn btn-secondary">Retour</a>
-    <button id="regen_api_token" class="btn btn-info" title="Regénérer le token API"><i class="fas fa-sync"></i></button>
-    <button type="submit" class="btn btn-primary" formnovalidate>Enregistrer</button>
-    {{ form_end(apiKeyForm) }}
-{% endblock %}
-
-{% block javascripts %}
-    <script>
-        $(function() {
-            $('#regen_api_token').on('click', function(e){
-                e.preventDefault();
-                $.get("{{ path('adminApiRegenTokenApi') }}")
-                .done(function(data){
-                    $('#api_key_form_apiToken').val(data.data);
-                })
-                .fail(function(data){
-                    $('.mainContainer').before(
-                        $('<div></div>').addClass('alert alert-danger alert-dismissible fade show').attr('role', 'alert').html(
-                            data.responseJSON.error
-                        ).append(
-                            $('<button></button>').addClass('close').attr('data-dismiss', 'alert').html(
-                                $('<span></span>').attr('aria-hidden', 'true').html('&times;')
-                            )
-                        )
-                    );
-                });
-            });
-        });
-    </script>
+    <h1 class="mb-4">Jeton Weezevent</h1>
+    <p>{{ hasToken ? 'Un jeton est enregistré.' : 'Aucun jeton enregistré.' }} Il est valable un an et se renouvelle automatiquement quand Weezevent le refuse.</p>
+    <p>Renouvelez-le vous-même si l'application signale un jeton refusé, ou après un changement du mot de passe Weezevent.</p>
+    <form method="post" action="{{ path('adminApiRegenTokenApi') }}" data-once>
+        <input type="hidden" name="_token" value="{{ csrf_token('renew-token') }}">
+        <a href="{{ path('adminPage') }}" class="btn btn-secondary">Retour</a>
+        <button class="btn btn-primary"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Renouveler le jeton</button>
+    </form>
 {% endblock %}

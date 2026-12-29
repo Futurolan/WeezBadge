@@ -1,50 +1,105 @@
 # WeezBadge
-Badge management tools for Weezevent
 
-Requirements
-------------
-* PHP 7.3
-* MariaDB 10.2.7 or MySQL 5.7.8
-* [Composer](https://getcomposer.org/)
-* A [Google Oauth 2.0 API Key](https://developers.google.com/identity/protocols/OAuth2)
-* A Weezevent API Key (contact Weezevent for getting one)
+WeezBadge permet à des bénévoles de gérer les badges d'accès à un événement Weezevent : consulter, créer, importer, télécharger et supprimer des badges. Chacun se connecte avec son compte Google et ne voit que les catégories de badges qu'on lui a ouvertes.
 
-Installation / Update
----------------------
+Symfony 7.4 LTS, PHP 8.5, MariaDB 11.8, Bootstrap 5. Tout tourne dans Docker.
 
-    $ composer create-project futurolan/weezbadge
+## Rôles
 
-Configuration
--------------
+| Rôle | Droits |
+| --- | --- |
+| Utilisateur | Les catégories de badges choisies par un super admin |
+| Admin | Toutes les catégories, et le choix de l'événement par défaut |
+| Super admin | Tout, dont les utilisateurs, leurs droits et le jeton Weezevent |
 
-Create a file name '.env.local' in project root (weezevent/). This file will not be overwrite on update.
+Une personne doit être ajoutée dans **Administration > Utilisateurs** avant sa première connexion. Le compte `SUPER_ADMIN_EMAIL` est créé à sa première connexion.
 
-    # Symfony
-    APP_ENV=prod
-    APP_SECRET=<secret>
-    
-    # Google API
-    OAUTH_GOOGLE_CLIENT_ID=<your google oauth id>
-    OAUTH_GOOGLE_CLIENT_SECRET=<your google oauth secret>
-    
-    # Weezevent
-    WEEZEVENT_API_KEY=<weezevent api key>
-    WEEZEVENT_USERNAME=<weezevent username>
-    WEEZEVENT_PASSWORD=<weezevent password>
-    
-    # MySQL Database
-    DATABASE_URL=mysql://user:password@127.0.0.1:3306/database
-    
-    # Administrator
-    SUPER_ADMIN_EMAIL=user@domain.com
+## Développement
 
+```bash
+docker compose up -d --build
+```
 
-Database initialisation
------------------------
+L'application répond sur <http://localhost:8100>. En développement et dans les tests, **un faux service remplace Weezevent** : aucun badge réel n'est lu, créé ou supprimé. Des liens sur la page de connexion permettent d'entrer sans compte Google.
 
-    $ bin/console doctrine:migrations:migrate
-    
-Webserver configuration
------------------------
+Vérifications, identiques à celles de GitHub :
 
-Please refer to Symfony 4 documentation on how to properly configure your web server : https://symfony.com/doc/current/setup/web_server_configuration.html
+```bash
+docker compose exec app vendor/bin/phpstan --memory-limit=1G
+docker compose exec -e APP_ENV=test app php bin/console doctrine:migrations:migrate -n
+docker compose exec -e APP_ENV=test app vendor/bin/phpunit
+```
+
+## Mise en production
+
+Il faut un serveur avec Docker et Docker Compose, et un nom de domaine qui pointe vers lui.
+
+### 1. Préparer les accès
+
+- **Google** : dans la [console Google Cloud](https://console.cloud.google.com/apis/credentials), ajoutez `https://VOTRE-DOMAINE/connect/google/check` aux URI de redirection autorisés de l'identifiant OAuth.
+- **Weezevent** : clé API, identifiant et mot de passe de l'organisateur. Demandez à Weezevent si l'adresse IP du nouveau serveur doit être autorisée.
+
+### 2. Configurer
+
+```bash
+git clone https://github.com/Futurolan/WeezBadge.git
+```
+
+```bash
+cp .env.prod.example .env.prod.local && chmod 600 .env.prod.local
+```
+
+Remplissez `.env.prod.local`. Ce fichier contient les secrets : il est ignoré par Git et n'entre pas dans l'image Docker.
+
+HTTPS : avec `COMPOSE_PROFILES=https`, un serveur Caddy obtient et renouvelle le certificat (ports 80 et 443 libres requis). Si le serveur a déjà un reverse proxy, laissez cette valeur vide et dirigez-le vers `127.0.0.1:APP_PORT`, en transmettant `Host`, `X-Forwarded-For` et `X-Forwarded-Proto`.
+
+### 3. Reprendre la base de 2019
+
+À faire **avant** le premier démarrage de l'application. Sautez cette étape pour une installation neuve.
+
+```bash
+docker compose -f compose.prod.yaml --env-file .env.prod.local up -d --wait db
+```
+
+```bash
+docker compose -f compose.prod.yaml --env-file .env.prod.local exec -T db sh -c 'mariadb -uweezbadge -p"$MARIADB_PASSWORD" weezbadge' < export-2019.sql
+```
+
+L'export doit contenir les tables sans instruction `CREATE DATABASE` ni `USE`. Gardez-le hors du dépôt Git : il contient des données personnelles.
+
+### 4. Démarrer
+
+```bash
+docker compose -f compose.prod.yaml --env-file .env.prod.local up -d --build --wait
+```
+
+Les migrations de la base s'exécutent au démarrage. Connectez-vous ensuite avec le compte `SUPER_ADMIN_EMAIL`, ouvrez **Administration > Jeton Weezevent** pour renouveler le jeton, puis choisissez l'événement et sa catégorie de badges par défaut.
+
+### Sauvegarder
+
+```bash
+docker compose -f compose.prod.yaml --env-file .env.prod.local exec -T db sh -c 'mariadb-dump --single-transaction -uweezbadge -p"$MARIADB_PASSWORD" weezbadge' > sauvegarde.sql
+```
+
+### Mettre à jour et revenir en arrière
+
+Avant une mise à jour, faites une sauvegarde et notez la version en place (`git rev-parse HEAD`). Puis `git pull` et la commande de démarrage ci-dessus.
+
+Pour revenir en arrière : `git checkout` de la version notée, restauration de la sauvegarde avec la commande de l'étape 3, puis la commande de démarrage.
+
+### Journaux
+
+```bash
+docker compose -f compose.prod.yaml --env-file .env.prod.local logs -f app
+```
+
+## API Weezevent
+
+WeezBadge utilise l'ancienne API de Weezevent, dépréciée depuis le 30 novembre 2026 sans date d'arrêt annoncée. Tous les appels passent par l'interface `src/Weezevent/WeezeventClient.php` : c'est la seule partie à réécrire en cas de changement d'API.
+
+- Le jeton dure un an. L'application le renouvelle quand Weezevent le refuse.
+- Weezevent bloque pendant 30 minutes après 5 connexions échouées ou plus de 600 requêtes par minute. Les lectures sont donc gardées en mémoire 60 secondes.
+
+## Licence
+
+MIT, voir [LICENSE](LICENSE).
