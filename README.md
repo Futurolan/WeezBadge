@@ -32,74 +32,84 @@ docker compose exec -e APP_ENV=test app vendor/bin/phpunit
 
 ## Mise en production
 
-Il faut un serveur avec Docker et Docker Compose, derrière un reverse proxy qui gère le HTTPS. WeezBadge n'a pas besoin de connaître son nom de domaine : il le lit dans les requêtes du proxy.
+Le serveur n'a besoin que de Docker et de deux fichiers, `compose.yaml` et `.env`. Le code n'y est pas copié : à chaque release, GitHub lance les tests, puis publie une image prête à l'emploi (pour serveur x86-64) sur `ghcr.io/futurolan/weezbadge`.
 
-### 1. Préparer les accès
+Le HTTPS est géré par un reverse proxy. WeezBadge n'a pas besoin de connaître son nom de domaine : il le lit dans les requêtes du proxy.
 
-- **Google** : dans la [console Google Cloud](https://console.cloud.google.com/apis/credentials), ajoutez `https://VOTRE-DOMAINE/connect/google/check` aux URI de redirection autorisés de l'identifiant OAuth.
-- **Weezevent** : clé API, identifiant et mot de passe de l'organisateur. Aucune adresse IP n'est à faire autoriser.
+### 1. Récupérer les deux fichiers
 
-### 2. Configurer
-
-```bash
-git clone https://github.com/Futurolan/WeezBadge.git
-```
+Dans un dossier vide du serveur :
 
 ```bash
-cp .env.prod.example .env.prod.local && chmod 600 .env.prod.local
+curl -fsSLO https://raw.githubusercontent.com/Futurolan/WeezBadge/master/deploy/compose.yaml
 ```
 
-Remplissez `.env.prod.local`. Ce fichier contient les secrets : il est ignoré par Git et n'entre pas dans l'image Docker.
-
-Dirigez le reverse proxy vers `APP_BIND:APP_PORT`. Il doit joindre l'application par un réseau privé et transmettre `Host`, `X-Forwarded-For` et `X-Forwarded-Proto`, sans quoi l'adresse de retour de la connexion Google est fausse. Exemple pour Nginx :
-
-```nginx
-location / {
-    proxy_pass http://127.0.0.1:8080;
-    proxy_set_header Host $host;
-    proxy_set_header X-Forwarded-For $remote_addr;
-    proxy_set_header X-Forwarded-Proto https;
-}
+```bash
+curl -fsSL https://raw.githubusercontent.com/Futurolan/WeezBadge/master/deploy/.env.example -o .env && chmod 600 .env
 ```
 
-### 3. Reprendre la base de 2019
+Remplissez `.env`. Il contient les secrets : ne le mettez jamais dans Git.
+
+L'adresse `https://VOTRE-DOMAINE/connect/google/check` doit figurer parmi les URI de redirection autorisés de l'identifiant OAuth, dans la [console Google Cloud](https://console.cloud.google.com/apis/credentials).
+
+Dirigez le reverse proxy vers `APP_BIND:APP_PORT`. Il doit joindre l'application par un réseau privé et transmettre `Host`, `X-Forwarded-For` et `X-Forwarded-Proto`, sans quoi l'adresse de retour de la connexion Google est fausse.
+
+### 2. Reprendre la base de 2019
 
 À faire **avant** le premier démarrage de l'application. Sautez cette étape pour une installation neuve.
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env.prod.local up -d --wait db
+docker compose up -d --wait db
 ```
 
 ```bash
-zcat weezbadge.sql.gz | docker compose -f compose.prod.yaml --env-file .env.prod.local exec -T db sh -c 'mariadb -uweezbadge -p"$MARIADB_PASSWORD" weezbadge'
+zcat weezbadge.sql.gz | docker compose exec -T db sh -c 'mariadb -uweezbadge -p"$MARIADB_PASSWORD" weezbadge'
 ```
 
-L'export doit contenir les tables sans instruction `CREATE DATABASE` ni `USE`. Gardez-le hors du dépôt Git : il contient des données personnelles.
+L'export contient des données personnelles : effacez-le du serveur une fois la reprise vérifiée.
 
-### 4. Démarrer
+### 3. Démarrer
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env.prod.local up -d --build --wait
+docker compose up -d --wait
 ```
 
-Les migrations de la base s'exécutent au démarrage. Connectez-vous ensuite avec le compte `SUPER_ADMIN_EMAIL`, ouvrez **Administration > Jeton Weezevent** pour renouveler le jeton, puis choisissez l'événement et sa catégorie de badges par défaut.
+Les migrations de la base s'exécutent au démarrage. Connectez-vous avec le compte `SUPER_ADMIN_EMAIL`, ouvrez **Administration > Jeton Weezevent** pour renouveler le jeton, puis choisissez l'événement et sa catégorie de badges par défaut.
 
 ### Sauvegarder
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env.prod.local exec -T db sh -c 'mariadb-dump --single-transaction -uweezbadge -p"$MARIADB_PASSWORD" weezbadge' > sauvegarde.sql
+docker compose exec -T db sh -c 'mariadb-dump --single-transaction -uweezbadge -p"$MARIADB_PASSWORD" weezbadge' | gzip > sauvegarde.sql.gz
 ```
 
-### Mettre à jour et revenir en arrière
+### Publier une version
 
-Avant une mise à jour, faites une sauvegarde et notez la version en place (`git rev-parse HEAD`). Puis `git pull` et la commande de démarrage ci-dessus.
+1. Fusionnez les changements dans `master`.
+2. Sur GitHub, ouvrez [une nouvelle release](https://github.com/Futurolan/WeezBadge/releases/new).
+3. Créez un tag du type `v2.0.0` sur `master`, décrivez les changements, puis publiez.
 
-Pour revenir en arrière : `git checkout` de la version notée, restauration de la sauvegarde avec la commande de l'étape 3 (`cat` au lieu de `zcat` si le fichier n'est pas compressé), puis la commande de démarrage.
+GitHub lance les tests et publie l'image sous ce numéro et sous `latest`, en quelques minutes. Une préversion (« pre-release ») ne remplace pas `latest`.
+
+**La toute première fois**, le paquet peut être créé en privé. Un administrateur de l'organisation Futurolan le rend public dans [ses paramètres](https://github.com/orgs/Futurolan/packages/container/weezbadge/settings), rubrique « Danger Zone ». Il ne contient aucun secret.
+
+### Mettre à jour le serveur
+
+Faites une sauvegarde, puis :
+
+```bash
+docker compose pull && docker compose up -d --wait
+```
+
+### Revenir en arrière
+
+Mettez le numéro de la version voulue, par exemple `v2.0.0`, dans `WEEZBADGE_VERSION` du fichier `.env`, puis lancez `docker compose up -d --wait`.
+
+Si la mise à jour avait modifié la base, arrêtez d'abord l'application avec `docker compose stop app`, puis restaurez la sauvegarde avec la commande de l'étape 2.
 
 ### Journaux
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env.prod.local logs -f app
+docker compose logs -f app
 ```
 
 ## API Weezevent

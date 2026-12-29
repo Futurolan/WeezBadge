@@ -36,6 +36,8 @@ RUN export APP_SECRET=build DATABASE_URL="mysql://x:x@localhost/x?serverVersion=
 RUN composer dump-env prod
 
 FROM base AS prod
+LABEL org.opencontainers.image.source=https://github.com/Futurolan/WeezBadge
+LABEL org.opencontainers.image.licenses=MIT
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
 ENV APP_ENV=prod APP_DEBUG=0
 COPY --from=build /app /app
