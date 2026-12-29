@@ -1,7 +1,12 @@
 {% extends 'base.html.twig' %}
 
 {% block body %}
-    <h1 class="mb-4">{{ ticket.name|title }} ({{ teams is null ? count : teams|length ~ ' équipes, ' ~ count ~ ' joueurs' }})</h1>
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+        <h1 class="mb-0 me-auto">{{ ticket.name|title }} ({{ teams is null ? count : teams|length ~ ' équipes, ' ~ count ~ ' joueurs' }})</h1>
+        {% if canCreate %}
+            <a href="{{ path('newBadgePage', {ticket: ticket.id}) }}" class="btn btn-primary"><i class="bi bi-plus-circle" aria-hidden="true"></i> Ajouter un badge</a>
+        {% endif %}
+    </div>
 
     {% if count == 0 %}
         <div class="alert alert-primary">Il n'y a aucun badge dans cette catégorie.</div>

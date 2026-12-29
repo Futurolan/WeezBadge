@@ -38,6 +38,11 @@ final class BadgeController extends AppController
     public function create(Request $request): Response
     {
         $data = new BadgeRequest();
+        // Catégorie présélectionnée par les boutons « Ajouter un badge ».
+        $ticketId = $request->query->getString('ticket');
+        if ($this->currentEvent->canCreateIn((string) $this->currentEvent->eventId(), $ticketId)) {
+            $data->ticketId = $ticketId;
+        }
         $form = $this->createForm(BadgeFormType::class, $data)->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
