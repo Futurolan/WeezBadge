@@ -3,9 +3,37 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
     <meta name="robots" content="noindex">
     <title>{% block title %}WeezBadge{% endblock %}</title>
     <link rel="icon" href="{{ asset('images/favicon.svg') }}" type="image/svg+xml">
+    <script>
+        // Mode clair ou sombre, appliqué avant l'affichage de la page pour éviter un flash.
+        // Sans choix enregistré dans ce navigateur, il suit le réglage du système.
+        window.theme = (() => {
+            const systeme = matchMedia('(prefers-color-scheme: dark)');
+            let choix = 'auto';
+            const appliquer = () => {
+                const sombre = choix === 'dark' || (choix === 'auto' && systeme.matches);
+                document.documentElement.dataset.bsTheme = sombre ? 'dark' : 'light';
+                document.documentElement.style.colorScheme = sombre ? 'dark' : 'light';
+            };
+            const lire = () => {
+                try { choix = localStorage.getItem('theme'); } catch { /* stockage bloqué */ }
+                if (choix !== 'light' && choix !== 'dark') choix = 'auto';
+                appliquer();
+                return choix;
+            };
+            const choisir = (valeur) => {
+                choix = valeur;
+                try { localStorage.setItem('theme', valeur); } catch { /* le choix vaut pour cette page */ }
+                appliquer();
+            };
+            systeme.addEventListener('change', appliquer);
+            lire();
+            return { lire, choisir };
+        })();
+    </script>
     {% block importmap %}{{ importmap('app') }}{% endblock %}
 </head>
 <body class="d-flex flex-column min-vh-100">
@@ -39,6 +67,14 @@
         {% block body %}{% endblock %}
     </main>
 
-    <footer class="text-center text-body-secondary py-3">{{ footer_text }}</footer>
+    <footer class="d-flex flex-wrap justify-content-center align-items-center gap-3 text-body-secondary p-3">
+        <span>{% if footer_text and footer_text != 'WeezBadge' %}{{ footer_text }} · {% endif %}WeezBadge {{ app_version }}</span>
+        <div class="btn-group btn-group-sm" id="theme" role="group" aria-label="Apparence" hidden>
+            {% for value, option in {light: ['Clair', 'sun'], dark: ['Sombre', 'moon-stars'], auto: ['Automatique', 'circle-half']} %}
+                <input type="radio" class="btn-check" name="theme" id="theme-{{ value }}" value="{{ value }}" autocomplete="off">
+                <label class="btn btn-outline-secondary" for="theme-{{ value }}" title="{{ option[0] }}"><i class="bi bi-{{ option[1] }}" aria-hidden="true"></i><span class="visually-hidden">{{ option[0] }}</span></label>
+            {% endfor %}
+        </div>
+    </footer>
 </body>
 </html>

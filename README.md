@@ -52,7 +52,9 @@ Remplissez `.env`. Il contient les secrets : ne le mettez jamais dans Git.
 
 L'adresse `https://VOTRE-DOMAINE/connect/google/check` doit figurer parmi les URI de redirection autorisés de l'identifiant OAuth, dans la [console Google Cloud](https://console.cloud.google.com/apis/credentials).
 
-Dirigez le reverse proxy vers `APP_BIND:APP_PORT`. Il doit joindre l'application par un réseau privé et transmettre `Host`, `X-Forwarded-For` et `X-Forwarded-Proto`, sans quoi l'adresse de retour de la connexion Google est fausse.
+Dirigez le reverse proxy vers le port `APP_PORT` de ce serveur. Il doit transmettre `Host`, `X-Forwarded-For` et `X-Forwarded-Proto`, sans quoi l'adresse de retour de la connexion Google est fausse.
+
+Le port est ouvert sur toutes les interfaces du serveur, en HTTP. **N'autorisez que l'adresse du reverse proxy à le joindre**, dans le pare-feu du réseau ou de l'hébergeur. Attention : Docker contourne les règles `ufw` du serveur ; sur le serveur lui-même, la règle se place dans la chaîne `DOCKER-USER`.
 
 ### 2. Reprendre la base de 2019
 
@@ -86,9 +88,9 @@ docker compose exec -T db sh -c 'mariadb-dump --single-transaction -uweezbadge -
 
 1. Fusionnez les changements dans `master`.
 2. Sur GitHub, ouvrez [une nouvelle release](https://github.com/Futurolan/WeezBadge/releases/new).
-3. Créez un tag du type `v2.0.0` sur `master`, décrivez les changements, puis publiez.
+3. Créez un tag du type `2.0.0` sur `master`, décrivez les changements, puis publiez.
 
-GitHub lance les tests et publie l'image sous ce numéro et sous `latest`, en quelques minutes. Une préversion (« pre-release ») ne remplace pas `latest`.
+GitHub lance les tests et publie l'image sous ce numéro et sous `latest`, en quelques minutes. Le numéro est inscrit dans l'image et s'affiche en bas des pages. Une préversion (« pre-release ») ne remplace pas `latest`.
 
 **La toute première fois**, le paquet peut être créé en privé. Un administrateur de l'organisation Futurolan le rend public dans [ses paramètres](https://github.com/orgs/Futurolan/packages/container/weezbadge/settings), rubrique « Danger Zone ». Il ne contient aucun secret.
 
@@ -102,7 +104,7 @@ docker compose pull && docker compose up -d --wait
 
 ### Revenir en arrière
 
-Mettez le numéro de la version voulue, par exemple `v2.0.0`, dans `WEEZBADGE_VERSION` du fichier `.env`, puis lancez `docker compose up -d --wait`.
+Mettez le numéro de la version voulue, par exemple `2.0.0`, dans `WEEZBADGE_VERSION` du fichier `.env`, puis lancez `docker compose up -d --wait`.
 
 Si la mise à jour avait modifié la base, arrêtez d'abord l'application avec `docker compose stop app`, puis restaurez la sauvegarde avec la commande de l'étape 2.
 

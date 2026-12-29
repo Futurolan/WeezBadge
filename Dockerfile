@@ -43,4 +43,7 @@ ENV APP_ENV=prod APP_DEBUG=0
 COPY --from=build /app /app
 RUN mkdir -p var && chown -R www-data:www-data var
 USER www-data
+# Numéro de la release, affiché en bas des pages.
+ARG APP_VERSION=dev
+ENV APP_VERSION=$APP_VERSION
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s CMD php -r 'exit(@file_get_contents("http://127.0.0.1:8080/healthz")==="ok"?0:1);'

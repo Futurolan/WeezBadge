@@ -23,9 +23,14 @@
             </div>
             <div class="list-group list-group-flush">
                 {% for ticket in category.tickets %}
-                    <a class="list-group-item list-group-item-action" href="{{ path('eventParticipantsByTicketPage', {eventID: event.id, ticketID: ticket.id}) }}">
-                        {{ ticket.name }} : {{ ticket.participants }}{{ ticket.quota ? ' / ' ~ ticket.quota }}
-                    </a>
+                    <div class="list-group-item list-group-item-action d-flex align-items-center gap-2">
+                        <a class="stretched-link text-reset text-decoration-none me-auto" href="{{ path('eventParticipantsByTicketPage', {eventID: event.id, ticketID: ticket.id}) }}">
+                            {{ ticket.name }} : {{ ticket.participants }}{{ ticket.quota ? ' / ' ~ ticket.quota }}
+                        </a>
+                        {% if isDefault %}
+                            <a href="{{ path('newBadgePage', {ticket: ticket.id}) }}" class="btn btn-sm btn-outline-primary position-relative z-2" title="Ajouter un badge" aria-label="Ajouter un badge {{ ticket.name }}"><i class="bi bi-plus-lg" aria-hidden="true"></i></a>
+                        {% endif %}
+                    </div>
                 {% endfor %}
             </div>
         </div>

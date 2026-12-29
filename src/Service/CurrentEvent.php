@@ -63,6 +63,13 @@ final readonly class CurrentEvent
         ));
     }
 
+    /** Un badge peut-il être créé ici ? Seule la catégorie par défaut est proposée dans le formulaire. */
+    public function canCreateIn(string $eventId, string $ticketId): bool
+    {
+        return $eventId === $this->eventId()
+            && array_any($this->allowedTickets(), static fn (Ticket $ticket) => $ticket->id === $ticketId);
+    }
+
     private function read(string $key): ?string
     {
         $value = $this->parameters->get(ParameterService::DEFAULT_CATEGORY)[$key] ?? null;

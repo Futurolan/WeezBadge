@@ -38,7 +38,7 @@ final class EventsController extends AppController
     }
 
     #[Route('/event/{eventID}/ticket/{ticketID}', name: 'eventParticipantsByTicketPage', requirements: ['eventID' => Requirement::DIGITS, 'ticketID' => Requirement::DIGITS], methods: ['GET'])]
-    public function participants(string $eventID, string $ticketID, WeezeventClient $client): Response
+    public function participants(string $eventID, string $ticketID, WeezeventClient $client, CurrentEvent $currentEvent): Response
     {
         $this->denyAccessUnlessGranted(TicketVoter::MANAGE, new TicketAccess($eventID, $ticketID));
 
@@ -49,6 +49,7 @@ final class EventsController extends AppController
         return $this->render('events/eventParticipants.html.twig', [
             'eventId' => $eventID,
             'ticket' => $ticket,
+            'canCreate' => $currentEvent->canCreateIn($eventID, $ticketID),
             'count' => \count($participants),
             'teams' => $ticket->isTeam() ? Teams::group($participants) : null,
             'participants' => $participants,

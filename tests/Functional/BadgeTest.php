@@ -33,6 +33,31 @@ final class BadgeTest extends AppTestCase
         self::assertSame(hash('sha256', strtolower('100,Lefèvre,Zoé,zoe@example.org')), $log->getHash());
     }
 
+    public function testAddButtonPreselectsTicket(): void
+    {
+        $this->logIn(tickets: ['1001']);
+        $this->client->request('GET', '/event/100/ticket/1001');
+        $this->client->clickLink('Ajouter un badge');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorCount(1, '#badge_form_ticketId option[value="1001"][selected]');
+
+        // Une catégorie interdite n'est ni proposée ni présélectionnée.
+        $this->client->request('GET', '/badge/new?ticket=1002');
+        self::assertSelectorNotExists('#badge_form_ticketId option[value="1002"]');
+        self::assertSelectorNotExists('#badge_form_ticketId option[value="1001"][selected]');
+    }
+
+    public function testNoAddButtonOutsideDefaultCategory(): void
+    {
+        $this->logIn(Level::Admin);
+        $this->client->request('GET', '/event/200/ticket/2001');
+        self::assertResponseIsSuccessful();
+        self::assertSelectorTextNotContains('main', 'Ajouter un badge');
+
+        $this->client->request('GET', '/event/100');
+        self::assertSelectorExists('main a[href="/badge/new?ticket=1001"]');
+    }
+
     public function testCannotCreateInForbiddenTicket(): void
     {
         $this->logIn(tickets: ['1001']);

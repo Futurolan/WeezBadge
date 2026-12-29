@@ -24,3 +24,15 @@ for (const form of document.querySelectorAll('form[data-once]')) {
 window.addEventListener('pageshow', () => {
     document.querySelectorAll('form[data-once]').forEach((form) => delete form.dataset.sent);
 });
+
+// Choix clair, sombre ou automatique (le script de base.html.twig l'applique et le mémorise).
+const theme = document.getElementById('theme');
+if (theme) {
+    const cocher = () => { theme.querySelector(`[value="${window.theme.lire()}"]`).checked = true; };
+    cocher();
+    theme.hidden = false;
+    theme.addEventListener('change', (event) => window.theme.choisir(event.target.value));
+    // Changement fait dans un autre onglet, ou retour arrière du navigateur.
+    window.addEventListener('storage', cocher);
+    window.addEventListener('pageshow', cocher);
+}
