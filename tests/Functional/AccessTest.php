@@ -26,6 +26,7 @@ final class AccessTest extends AppTestCase
     {
         $this->client->request('GET', '/login');
         self::assertResponseIsSuccessful();
+        self::assertSelectorTextContains('footer', 'WeezBadge dev');
         $this->client->request('GET', '/healthz');
         self::assertResponseIsSuccessful();
     }

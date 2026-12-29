@@ -50,7 +50,7 @@ jobs:
             exit 1
           fi
           echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker build --target prod --label "org.opencontainers.image.version=$VERSION" -t "$IMAGE:$VERSION" .
+          docker build --target prod --build-arg "APP_VERSION=$VERSION" --label "org.opencontainers.image.version=$VERSION" -t "$IMAGE:$VERSION" .
           docker push "$IMAGE:$VERSION"
           # Une préversion ne remplace pas « latest ».
           if [ "$PRERELEASE" != "true" ]; then

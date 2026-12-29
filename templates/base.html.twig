@@ -3,9 +3,19 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
     <meta name="robots" content="noindex">
     <title>{% block title %}WeezBadge{% endblock %}</title>
     <link rel="icon" href="{{ asset('images/favicon.svg') }}" type="image/svg+xml">
+    <script>
+        // Mode clair ou sombre selon le réglage du système, appliqué avant l'affichage de la page.
+        (() => {
+            const sombre = matchMedia('(prefers-color-scheme: dark)');
+            const appliquer = () => { document.documentElement.dataset.bsTheme = sombre.matches ? 'dark' : 'light'; };
+            appliquer();
+            sombre.addEventListener('change', appliquer);
+        })();
+    </script>
     {% block importmap %}{{ importmap('app') }}{% endblock %}
 </head>
 <body class="d-flex flex-column min-vh-100">
@@ -39,6 +49,6 @@
         {% block body %}{% endblock %}
     </main>
 
-    <footer class="text-center text-body-secondary py-3">{{ footer_text }}</footer>
+    <footer class="text-center text-body-secondary py-3">{% if footer_text and footer_text != 'WeezBadge' %}{{ footer_text }} · {% endif %}WeezBadge {{ app_version }}</footer>
 </body>
 </html>

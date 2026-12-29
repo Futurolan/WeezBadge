@@ -1,1 +1,8 @@
 details > summary { cursor: pointer; }
+
+/* Mode sombre : bleu, rouge et gris éclaircis pour rester lisibles sur fond foncé. */
+[data-bs-theme="dark"] .btn-outline-primary { --bs-btn-color: #6ea8fe; --bs-btn-border-color: #6ea8fe; }
+[data-bs-theme="dark"] .btn-outline-danger { --bs-btn-color: #ea868f; --bs-btn-border-color: #ea868f; }
+[data-bs-theme="dark"] .btn-outline-secondary { --bs-btn-color: #adb5bd; --bs-btn-border-color: #adb5bd; }
+/* Le logo est noir et violet : il lui faut un fond clair. */
+[data-bs-theme="dark"] .logo { background: #fff; padding-bottom: 1.5rem; }
