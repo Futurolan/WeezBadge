@@ -1,13 +1,10 @@
-# Production. Copiez .env.prod.example vers .env.prod.local, remplissez-le, puis :
-#   docker compose -f compose.prod.yaml --env-file .env.prod.local up -d --build
+# Production : ce fichier et un fichier .env à côté suffisent (voir README).
 name: weezbadge
 
 services:
   app:
-    build:
-      context: .
-      target: prod
-    image: weezbadge:prod
+    # Construite et publiée par GitHub à chaque release.
+    image: ghcr.io/futurolan/weezbadge:${WEEZBADGE_VERSION:-latest}
     restart: unless-stopped
     environment:
       APP_SECRET: ${APP_SECRET:?}

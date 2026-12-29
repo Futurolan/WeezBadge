@@ -4,6 +4,8 @@ on:
   push:
     branches: [master]
   pull_request:
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -24,3 +26,34 @@ jobs:
         run: docker compose run --rm -T -e RUN_MIGRATIONS=0 -e APP_ENV=test app sh -c 'php bin/console doctrine:migrations:migrate -n && php bin/console doctrine:schema:validate && vendor/bin/phpunit'
       - name: Construire l'image de production
         run: docker build --target prod .
+
+  # À la publication d'une release, si les tests passent : l'image utilisée en production.
+  publication:
+    needs: tests
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - name: Construire et publier l'image
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ghcr.io/futurolan/weezbadge
+          VERSION: ${{ github.event.release.tag_name }}
+          PRERELEASE: ${{ github.event.release.prerelease }}
+        run: |
+          if ! [[ "$VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::Le tag doit ressembler à v2.0.0 (reçu : $VERSION)"
+            exit 1
+          fi
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build --target prod --label "org.opencontainers.image.version=$VERSION" -t "$IMAGE:$VERSION" .
+          docker push "$IMAGE:$VERSION"
+          # Une préversion ne remplace pas « latest ».
+          if [ "$PRERELEASE" != "true" ]; then
+            docker tag "$IMAGE:$VERSION" "$IMAGE:latest"
+            docker push "$IMAGE:latest"
+          fi

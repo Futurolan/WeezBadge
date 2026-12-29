@@ -14,5 +14,5 @@ assets/vendor
 tests
 .env.dev
 .env.test
-.env.prod.example
+deploy
 compose*.yaml

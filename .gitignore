@@ -24,3 +24,4 @@
 !/docker/db-test.sql
 *.sql.gz
 /.phpstan.cache/
+/deploy/.env
