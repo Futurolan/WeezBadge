@@ -1,0 +1,41 @@
+# Développement local : http://localhost:8100
+# Weezevent est remplacé par un faux service, aucune donnée réelle n'est touchée.
+name: weezbadge-dev
+
+services:
+  app:
+    build:
+      context: .
+      target: dev
+    image: weezbadge:dev
+    environment:
+      APP_ENV: dev
+      RUN_MIGRATIONS: 1
+    ports:
+      - "127.0.0.1:8100:8080"
+    volumes:
+      - .:/app
+      - var:/app/var
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    image: mariadb:11.8
+    environment:
+      MARIADB_DATABASE: weezbadge
+      MARIADB_USER: weezbadge
+      MARIADB_PASSWORD: weezbadge
+      MARIADB_ROOT_PASSWORD: root
+    volumes:
+      - db:/var/lib/mysql
+      - ./docker/db-test.sql:/docker-entrypoint-initdb.d/test.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  var:
+  db:

@@ -2,14 +2,11 @@
 
 {% block body %}
     <h1 class="mb-4">Administration</h1>
-    <div class="row mt-4">
-        {% for module in modules %}
-            <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3 col-xl-2 mb-2 px-5 text-center">
-                <a href="{{ path( module.route ) }}" class="btn btn-outline-primary mb-3 mx-0 btn-lg btn-block" role="button">
-                    <i class="{{ module.icon }} fa-5x"></i>
-                    <h3>{{ module.name }}</h3>
-                </a>
-            </div>
-        {% endfor %}
+    <div class="d-flex flex-wrap gap-3">
+        <a href="{{ path('eventsListPage') }}" class="btn btn-outline-primary btn-lg p-4"><i class="bi bi-calendar-event d-block display-4" aria-hidden="true"></i> Événements</a>
+        {% if is_granted('ROLE_SUPER_ADMIN') %}
+            <a href="{{ path('adminUsersListPage') }}" class="btn btn-outline-primary btn-lg p-4"><i class="bi bi-people d-block display-4" aria-hidden="true"></i> Utilisateurs</a>
+            <a href="{{ path('adminApiKeyPage') }}" class="btn btn-outline-primary btn-lg p-4"><i class="bi bi-key d-block display-4" aria-hidden="true"></i> Jeton Weezevent</a>
+        {% endif %}
     </div>
 {% endblock %}

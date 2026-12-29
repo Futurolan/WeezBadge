@@ -1,56 +1,26 @@
 <?php
 
-
 namespace App\Form;
 
-use App\Controller\BadgeController;
-use App\Entity\Acl;
-use App\Entity\User;
+use App\Service\CurrentEvent;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\FormBuilderInterface;
-use Symfony\Component\OptionsResolver\OptionsResolver;
 
-/**
- * Class UserAclFormType
- * @package App\Form
- */
-class UserAclFormType extends AbstractType
+/** @extends AbstractType<array{tickets: list<string>}> */
+final class UserAclFormType extends AbstractType
 {
-    /** @var BadgeController */
-    private $badgeController;
-
-    /**
-     * UserAclFormType constructor.
-     * @param BadgeController $badgeController
-     */
-    public function __construct(BadgeController $badgeController)
+    public function __construct(private readonly CurrentEvent $currentEvent)
     {
-        $this->badgeController = $badgeController;
     }
 
-    /**
-     * {@inheritdoc}
-     */
-    public function buildForm(FormBuilderInterface $builder, array $options)
+    public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        $builder
-            ->add('allowedTickets', ChoiceType::class, [
-                'label' => "Accès aux badges :",
-                'expanded' => true,
-                'multiple' => true,
-                'choices' => $this->badgeController->getTicketsForm(),
-            ])
-        ;
-    }
-
-    /**
-     * {@inheritdoc}
-     */
-    public function configureOptions(OptionsResolver $resolver)
-    {
-        $resolver->setDefaults([
-            'data_class' => Acl::class,
+        $builder->add('tickets', ChoiceType::class, [
+            'label' => 'Accès aux badges',
+            'expanded' => true,
+            'multiple' => true,
+            'choices' => TicketChoices::fromTickets($this->currentEvent->tickets()),
         ]);
     }
 }

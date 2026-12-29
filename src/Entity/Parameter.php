@@ -1,83 +1,47 @@
 <?php
 
-
 namespace App\Entity;
 
+use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Bridge\Doctrine\Validator\Constraints\UniqueEntity;
 
-/**
- * Class Parameter
- * @package App\Entity
- * @ORM\Entity(repositoryClass="App\Repository\ParameterRepository")
- * @UniqueEntity("name")
- */
+#[ORM\Entity]
+#[ORM\Table(name: 'parameter')]
+#[ORM\UniqueConstraint(name: 'UNIQ_2A9791105E237E06', columns: ['name'])]
 class Parameter
 {
-    /**
-     * @var integer
-     * @ORM\Id()
-     * @ORM\GeneratedValue()
-     * @ORM\Column(type="integer")
-     */
-    private $id;
+    #[ORM\Id]
+    #[ORM\GeneratedValue]
+    #[ORM\Column]
+    private ?int $id = null;
 
-    /**
-     * @var string
-     * @ORM\Column(type="string", length=180, unique=true)
-     */
-    private $name;
+    /** @param array<string, mixed> $value */
+    public function __construct(
+        #[ORM\Column(length: 180)]
+        private string $name,
+        #[ORM\Column(type: Types::JSON)]
+        private array $value,
+    ) {
+    }
 
-    /**
-     * @var null|array
-     * @ORM\Column(type="json")
-     */
-    private $value;
-
-    /**
-     * @return int
-     */
-    public function getId(): int
+    public function getId(): ?int
     {
         return $this->id;
     }
 
-    /**
-     * @param int $id
-     */
-    public function setId(int $id): void
-    {
-        $this->id = $id;
-    }
-
-    /**
-     * @return string
-     */
     public function getName(): string
     {
         return $this->name;
     }
 
-    /**
-     * @param string $name
-     */
-    public function setName(string $name): void
-    {
-        $this->name = $name;
-    }
-
-    /**
-     * @return array|null
-     */
-    public function getValue(): ?array
+    /** @return array<string, mixed> */
+    public function getValue(): array
     {
         return $this->value;
     }
 
-    /**
-     * @param array|null $value
-     */
-    public function setValue(?array $value): void
+    /** @param array<string, mixed> $value */
+    public function setValue(array $value): void
     {
         $this->value = $value;
     }

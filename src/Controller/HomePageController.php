@@ -1,86 +1,25 @@
 <?php
 
-
 namespace App\Controller;
 
-use App\Service\ParameterService;
-use Futurolan\WeezeventBundle\Client\WeezeventClient;
-use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
-use Symfony\Component\Routing\Annotation\Route;
+use App\Service\CurrentEvent;
+use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\Routing\Attribute\Route;
 
-/**
- * Class homePageController
- * @package App\Controller
- */
-class HomePageController extends AbstractController
+final class HomePageController extends AppController
 {
-    /** @var WeezeventClient */
-    private $weezeventClient;
-
-    /** @var ParameterService */
-    private $parameterService;
-
-    /** @var BadgeController */
-    private $badgeController;
-
-    /**
-     * createBadgeController constructor.
-     * @param WeezeventClient $weezeventClient
-     * @param ParameterService $parameterService
-     * @param BadgeController $badgeController
-     */
-    public function __construct(WeezeventClient $weezeventClient, ParameterService $parameterService, BadgeController $badgeController)
+    #[Route('/', name: 'homePage', methods: ['GET'])]
+    public function home(CurrentEvent $currentEvent): Response
     {
-        $this->weezeventClient = $weezeventClient;
-        $this->parameterService = $parameterService;
-        $this->badgeController = $badgeController;
-    }
-
-    /**
-     * @Route("/", name="homePage")
-     */
-    public function homePageAction()
-    {
-        if ( is_null($this->getUser()) ) { return $this->redirectToRoute('loginPage'); }
-
-        if ( !$this->weezeventClient->isApiAccessValid() ) {
-            if ( $this->isGranted('ROLE_SUPER_ADMIN') ) {
-                return $this->redirectToRoute('adminApiKeyPage');
-            } else {
-                return $this->redirectToRoute('apiErrorPage');
-            }
-        }
-
-        $defaultEvent = $this->badgeController->getDefaultEvent();
-        $tickets = $this->badgeController->getAllowedTickets();
-
-        return $this->render("home/home.html.twig", [
-            'defaultEvent' => $defaultEvent,
-            'tickets' => $tickets,
+        return $this->render('home/home.html.twig', [
+            'event' => $currentEvent->event(),
+            'tickets' => $currentEvent->allowedTickets(),
         ]);
     }
 
-    /**
-     * @Route("/login", name="loginPage")
-     */
-    public function loginPageAction()
+    #[Route('/login', name: 'loginPage', methods: ['GET'])]
+    public function login(): Response
     {
-        return $this->render("home/login.html.twig", []);
-    }
-
-    /**
-     * @Route("/logout", name="logoutPage")
-     */
-    public function logoutPageAction()
-    {
-        return $this->redirectToRoute('homePage');
-    }
-
-    /**
-     * @Route("/apiError", name="apiErrorPage")
-     */
-    public function apiErrorPageAction()
-    {
-        return $this->render("home/apiError.html.twig", []);
+        return null !== $this->getUser() ? $this->redirectToRoute('homePage') : $this->render('home/login.html.twig');
     }
 }

@@ -1,17 +1,31 @@
+# see https://symfony.com/doc/current/reference/configuration/framework.html
 framework:
     secret: '%env(APP_SECRET)%'
-    #default_locale: en
-    #csrf_protection: true
-    #http_method_override: true
 
-    # Enables session support. Note that the session will ONLY be started if you read or write from it.
-    # Remove or comment this section to explicitly disable session support.
+    # Note that the session will be started ONLY if you read or write from it.
     session:
-        handler_id: ~
         cookie_secure: auto
         cookie_samesite: lax
+        cookie_httponly: true
+        gc_maxlifetime: 28800
+
+    form:
+        csrf_protection: true
+
+    http_client:
+        scoped_clients:
+            weezevent.http:
+                base_uri: '%env(WEEZEVENT_API_URL)%'
+                # Les adresses contiennent la clé API : ne jamais suivre de redirection.
+                max_redirects: 0
+                timeout: 20
+                max_duration: 90
 
     #esi: true
     #fragments: true
-    php_errors:
-        log: true
+
+when@test:
+    framework:
+        test: true
+        session:
+            storage_factory_id: session.storage.factory.mock_file

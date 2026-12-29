@@ -1,39 +1,27 @@
 {% extends 'base.html.twig' %}
 
 {% block body %}
-    <div class="float-right">
-        <a class="btn btn-primary mb-2" href="{{ path('adminNewUserPage') }}" role="button">Ajouter</a>
+    <div class="d-flex align-items-center mb-4">
+        <h1 class="me-auto mb-0">Utilisateurs</h1>
+        <a class="btn btn-primary" href="{{ path('adminNewUserPage') }}">Ajouter</a>
     </div>
-    <h1 class="mb-4">Utilisateurs</h1>
-    <div class="row mt-4">
+    <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3">
         {% for user in users %}
-            <div class="col-xs-12 col-sm-6 col-md-4 col-lg-3 col-xl-2 mb-2">
-                <div class="card border-dark mb-3 mx-4 mx-sm-3 mx-md-0">
-                    {% if user.pictureUrl is empty %}
-                        <img src="{{ asset('images/defaultProfilPicture.png') }}" class="card-img-top" alt="...">
-                    {% else %}
-                        <img src="{{ user.pictureUrl }}" class="card-img-top" alt="...">
-                    {% endif %}
-                    <div class="card-header text-white bg-primary">{{ user.name }}</div>
-                    <div class="card-body">
-                        <p class="card-subtitle"><small>{{ user.email }}</small></p>
-{#                        <p class="card-subtitle">{{ user.readableRoles|join(', ', ' et ') }}</p>#}
-                        {% for role in user.readableRoles %}
-                            <span class="badge badge-primary">{{role}}</span>
-                        {% endfor %}
-                        {% if '@futurolan.net' in user.email %}
-                            <span class="badge badge-success">FuturoLAN</span>
-                        {% elseif '@eslgaming.com' in user.email %}
-                            <span class="badge badge-warning">ESL</span>
-                        {% else %}
-                            <span class="badge badge-danger">Externe</span>
-                        {% endif %}
+            {% set level = user.level.value %}
+            <div class="col">
+                <div class="card h-100">
+                    <div class="card-body d-flex gap-3">
+                        <img src="{{ user.pictureUrl ?: asset('images/defaultProfilPicture.png') }}" width="56" height="56" class="rounded-circle" alt="" referrerpolicy="no-referrer" loading="lazy">
+                        <div class="text-break">
+                            <div class="fw-bold">{{ user.name }}</div>
+                            <div class="small">{{ user.email }}</div>
+                            <span class="badge text-bg-primary">{{ user.level.label }}</span>
+                            {% if level == 'ROLE_USER' %}<span class="badge text-bg-secondary">{{ user.ticketRoles|length }} catégorie{{ user.ticketRoles|length > 1 ? 's' }}</span>{% endif %}
+                        </div>
                     </div>
-                    <div class="card-footer text-right">
-                        {% if 'ROLE_SUPER_ADMIN' not in user.roles and 'ROLE_ADMIN' not in user.roles %}
-                            <a href="{{ path('adminUserAclPage', {'id': user.id}) }}" class="btn btn-primary">Droits d'accès</a>
-                        {% endif %}
-                        <a href="{{ path('adminEditUserPage', {'id': user.id}) }}" class="btn btn-primary">Édition</a>
+                    <div class="card-footer text-end">
+                        {% if level == 'ROLE_USER' %}<a href="{{ path('adminUserAclPage', {id: user.id}) }}" class="btn btn-sm btn-primary">Droits d'accès</a>{% endif %}
+                        <a href="{{ path('adminEditUserPage', {id: user.id}) }}" class="btn btn-sm btn-primary">Modifier</a>
                     </div>
                 </div>
             </div>

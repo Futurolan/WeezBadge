@@ -1,61 +1,54 @@
 <?php
 
-
 namespace App\Service;
 
 use App\Entity\Parameter;
 use Doctrine\ORM\EntityManagerInterface;
 
-/**
- * Class ParameterService
- * @package App\Service
- */
-class ParameterService
+/** Réglages enregistrés en base : jeton Weezevent et catégorie par défaut. */
+final readonly class ParameterService
 {
-    const DEFAULT_CATEGORY_NAME = 'DefaultCategory';
-    const API_KEY = 'apiKey';
-    const API_TOKEN = 'apiToken';
+    public const string DEFAULT_CATEGORY = 'DefaultCategory';
+    public const string API_TOKEN = 'apiToken';
 
-    /** @var EntityManagerInterface */
-    private $em;
-
-    /**
-     * ParameterService constructor.
-     * @param EntityManagerInterface $em
-     */
-    public function __construct(EntityManagerInterface $em)
+    public function __construct(private EntityManagerInterface $em)
     {
-        $this->em = $em;
     }
 
-    /**
-     * @param string $name
-     * @return mixed
-     */
-    public function get(string $name)
+    /** @return array<string, mixed>|null */
+    public function get(string $name): ?array
     {
-        $param = $this->em->getRepository(Parameter::class)->findOneBy(['name' => $name]);
-        if ( !$param instanceof Parameter) { return null; }
-
-        $value = $param->getValue();
-        if ( count($value) === 1 && key_exists('value', $value) ) { $value = $value['value']; }
-        return $value;
+        return $this->find($name)?->getValue();
     }
 
-    /**
-     * @param string $name
-     * @param $value
-     */
-    public function set(string $name, $value)
+    /** @param array<string, mixed>|string $value */
+    public function set(string $name, array|string $value): void
     {
-        $param = $this->em->getRepository(Parameter::class)->findOneBy(['name' => $name]);
-        if (!$param instanceof Parameter) { $param = new Parameter(); }
-        if ( !is_array($value) ) { $value = ['value' => $value]; }
-
-        $param->setName($name);
-        $param->setValue($value);
-
-        $this->em->persist($param);
+        $value = \is_array($value) ? $value : ['value' => $value];
+        $parameter = $this->find($name);
+        if (null === $parameter) {
+            $this->em->persist(new Parameter($name, $value));
+        } else {
+            $parameter->setValue($value);
+        }
         $this->em->flush();
+    }
+
+    public function getToken(): string
+    {
+        $value = $this->get(self::API_TOKEN)['value'] ?? '';
+
+        return \is_string($value) ? $value : '';
+    }
+
+    private function find(string $name): ?Parameter
+    {
+        $parameter = $this->em->getRepository(Parameter::class)->findOneBy(['name' => $name]);
+        if (null !== $parameter) {
+            // Une autre requête a pu changer la valeur (renouvellement du jeton).
+            $this->em->refresh($parameter);
+        }
+
+        return $parameter;
     }
 }

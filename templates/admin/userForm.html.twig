@@ -1,0 +1,23 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <h1 class="mb-4">{{ isNew ? 'Ajouter un utilisateur' : 'Modifier un utilisateur' }}</h1>
+    {{ form_start(form) }}
+        {{ form_errors(form) }}
+        {{ form_row(form.name) }}
+        {{ form_row(form.email) }}
+        {{ form_row(form.level) }}
+        <a href="{{ path('adminUsersListPage') }}" class="btn btn-secondary">Retour</a>
+        <button class="btn btn-primary">{{ isNew ? 'Ajouter' : 'Enregistrer' }}</button>
+    {{ form_end(form) }}
+
+    {% if not isNew and user.googleId %}
+        <hr class="my-4">
+        <h2 class="h5">Compte Google</h2>
+        <p>Cette personne est liée à un compte Google précis. Réinitialisez le lien seulement si elle a changé de compte en gardant la même adresse.</p>
+        <form method="post" action="{{ path('adminUnlinkUser', {id: user.id}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('unlink-user') }}">
+            <button class="btn btn-outline-danger">Réinitialiser le lien Google</button>
+        </form>
+    {% endif %}
+{% endblock %}

@@ -1,10 +1,7 @@
 {% extends 'base.html.twig' %}
 
 {% block body %}
-    <h1>Access Denied</h1>
-
-    <p>
-        You don't have permission to access this page.
-        Please <a href="{{ path('homePage') }}">return to the homepage</a>.
-    </p>
+    <h1>Accès refusé</h1>
+    <p>Vous n'avez pas le droit d'afficher cette page.</p>
+    <a href="{{ path('homePage') }}">Retour à l'accueil</a>
 {% endblock %}

@@ -1,143 +1,79 @@
 <?php
 
-
 namespace App\Security;
 
-
 use App\Entity\User;
-use Doctrine\ORM\EntityManagerInterface;
 use KnpU\OAuth2ClientBundle\Client\ClientRegistry;
-use KnpU\OAuth2ClientBundle\Client\OAuth2Client;
-use KnpU\OAuth2ClientBundle\Security\Authenticator\SocialAuthenticator;
+use KnpU\OAuth2ClientBundle\Security\Authenticator\OAuth2Authenticator;
 use League\OAuth2\Client\Provider\GoogleUser;
-use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use Psr\Log\LoggerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
-use Symfony\Component\Security\Core\User\UserProviderInterface;
+use Symfony\Component\Security\Http\Authenticator\Passport\Badge\UserBadge;
+use Symfony\Component\Security\Http\Authenticator\Passport\Passport;
+use Symfony\Component\Security\Http\Authenticator\Passport\SelfValidatingPassport;
+use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface;
 
-/**
- * Class GoogleAuthenticator
- * @package App\Security
- */
-class GoogleAuthenticator extends SocialAuthenticator
+final class GoogleAuthenticator extends OAuth2Authenticator implements AuthenticationEntryPointInterface
 {
-    /** @var ClientRegistry */
-    private $clientRegistry;
-
-    /** @var EntityManagerInterface */
-    private $em;
-
-    /** @var ParameterBagInterface */
-    private $params;
-
-    /**
-     * GoogleAuthenticator constructor.
-     * @param ClientRegistry $clientRegistry
-     * @param EntityManagerInterface $em
-     * @param ParameterBagInterface $params
-     */
-    public function __construct(ClientRegistry $clientRegistry, EntityManagerInterface $em, ParameterBagInterface $params)
-    {
-        $this->clientRegistry = $clientRegistry;
-        $this->em = $em;
-        $this->params = $params;
+    public function __construct(
+        private readonly ClientRegistry $clients,
+        private readonly GoogleAccountLinker $linker,
+        private readonly UrlGeneratorInterface $urls,
+        private readonly LoggerInterface $logger,
+    ) {
     }
 
-    /**
-     * @param Request $request
-     * @return bool
-     */
-    public function supports(Request $request)
+    public function supports(Request $request): bool
     {
-        // continue ONLY if the current ROUTE matches the check ROUTE
-        return $request->attributes->get('_route') === 'connect_google_check';
+        return 'connect_google_check' === $request->attributes->get('_route');
     }
 
-    public function getCredentials(Request $request)
+    public function authenticate(Request $request): Passport
     {
-        // this method is only called if supports() returns true
+        $client = $this->clients->getClient('google');
+        $accessToken = $this->fetchAccessToken($client);
 
-        // For Symfony lower than 3.4 the supports method need to be called manually here:
-        // if (!$this->supports($request)) {
-        //     return null;
-        // }
+        return new SelfValidatingPassport(new UserBadge($accessToken->getToken(), function () use ($client, $accessToken): User {
+            $google = $client->fetchUserFromToken($accessToken);
+            \assert($google instanceof GoogleUser);
+            $data = $google->toArray();
 
-        return $this->fetchAccessToken($this->getGoogleClient());
+            return $this->linker->link(
+                (string) $google->getId(),
+                (string) $google->getEmail(),
+                true === $google->getEmailVerified(),
+                \is_string($data['name'] ?? null) ? $data['name'] : null,
+                $google->getAvatar(),
+            );
+        }));
     }
 
-    public function getUser($credentials, UserProviderInterface $userProvider)
+    public function onAuthenticationSuccess(Request $request, TokenInterface $token, string $firewallName): Response
     {
-        /** @var GoogleUser $googleUser */
-        $googleUser = $this->getGoogleClient()->fetchUserFromToken($credentials);
+        return new RedirectResponse($this->urls->generate('homePage'));
+    }
 
-        $user = $this->em->getRepository(User::class)->findOneBy(['email' => $googleUser->getEmail()]);
-        if ( !$user instanceof User) {
-            if ( $this->params->get('super_admin_email') !== $googleUser->getEmail() ) { return null; }
-            $user = new User;
-            $user->setEmail($googleUser->getEmail());
-            $user->setRoles(['ROLE_SUPER_ADMIN']);
+    public function onAuthenticationFailure(Request $request, AuthenticationException $exception): Response
+    {
+        $this->logger->warning('Connexion Google refusée.', ['type' => $exception::class, 'reason' => $exception->getMessageKey()]);
+        $session = $request->getSession();
+        if ($session instanceof FlashBagAwareSessionInterface) {
+            $session->getFlashBag()->add('error', $exception instanceof AccountRefusedException
+                ? $exception->getMessageKey()
+                : 'La connexion avec Google a échoué. Veuillez réessayer.');
         }
 
-        $user->setName($googleUser->getName());
-        $user->setLocale($googleUser->getLocale());
-        $user->setPictureUrl($googleUser->getAvatar());
-
-        if ( $this->params->get('super_admin_email') === $googleUser->getEmail() && !in_array('ROLE_SUPER_ADMIN', $user->getRoles())) {
-            $user->setRoles(array_merge(['ROLE_SUPER_ADMIN'], $user->getRoles()));
-        }
-
-        $this->em->persist($user);
-        $this->em->flush();
-
-        return $user;
+        return new RedirectResponse($this->urls->generate('loginPage'));
     }
 
-    /**
-     * @return OAuth2Client
-     */
-    private function getGoogleClient()
+    public function start(Request $request, ?AuthenticationException $authException = null): Response
     {
-        return $this->clientRegistry->getClient('google');
-    }
-
-    /**
-     * @param Request $request
-     * @param TokenInterface $token
-     * @param string $providerKey
-     * @return Response|null
-     */
-    public function onAuthenticationSuccess(Request $request, TokenInterface $token, $providerKey)
-    {
-        // on success, let the request continue
-        return null;
-    }
-
-    /**
-     * @param Request $request
-     * @param AuthenticationException $exception
-     * @return Response|null
-     */
-    public function onAuthenticationFailure(Request $request, AuthenticationException $exception)
-    {
-        $message = strtr($exception->getMessageKey(), $exception->getMessageData());
-        return new Response($message, Response::HTTP_FORBIDDEN);
-    }
-
-    /**
-     * Called when authentication is needed, but it's not sent.
-     * This redirects to the 'login'.
-     * @param Request $request
-     * @param AuthenticationException|null $authException
-     * @return RedirectResponse
-     */
-    public function start(Request $request, AuthenticationException $authException = null)
-    {
-        return new RedirectResponse(
-            '/connect/google', // might be the site, where users choose their oauth provider
-            Response::HTTP_TEMPORARY_REDIRECT
-        );
+        return new RedirectResponse($this->urls->generate('loginPage'));
     }
 }

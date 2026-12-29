@@ -1,0 +1,26 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Préparer Docker et la base
+        run: docker compose build app && docker compose up -d --wait db
+      - name: Installer les dépendances
+        run: docker compose run --rm -T -e RUN_MIGRATIONS=0 app sh -c 'composer validate --strict && composer install --no-interaction && composer audit'
+      - name: Vérifier la configuration et le code
+        run: docker compose run --rm -T -e RUN_MIGRATIONS=0 app sh -c 'php bin/console lint:container && php bin/console lint:twig templates && php bin/console cache:warmup && vendor/bin/phpstan --no-progress --memory-limit=1G'
+      - name: Tests
+        run: docker compose run --rm -T -e RUN_MIGRATIONS=0 -e APP_ENV=test app sh -c 'php bin/console doctrine:migrations:migrate -n && php bin/console doctrine:schema:validate && vendor/bin/phpunit'
+      - name: Construire l'image de production
+        run: docker build --target prod .
