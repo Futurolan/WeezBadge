@@ -32,12 +32,12 @@ docker compose exec -e APP_ENV=test app vendor/bin/phpunit
 
 ## Mise en production
 
-Il faut un serveur avec Docker et Docker Compose, et un nom de domaine qui pointe vers lui.
+Il faut un serveur avec Docker et Docker Compose, derrière un reverse proxy qui gère le HTTPS. WeezBadge n'a pas besoin de connaître son nom de domaine : il le lit dans les requêtes du proxy.
 
 ### 1. Préparer les accès
 
 - **Google** : dans la [console Google Cloud](https://console.cloud.google.com/apis/credentials), ajoutez `https://VOTRE-DOMAINE/connect/google/check` aux URI de redirection autorisés de l'identifiant OAuth.
-- **Weezevent** : clé API, identifiant et mot de passe de l'organisateur. Demandez à Weezevent si l'adresse IP du nouveau serveur doit être autorisée.
+- **Weezevent** : clé API, identifiant et mot de passe de l'organisateur. Aucune adresse IP n'est à faire autoriser.
 
 ### 2. Configurer
 
@@ -51,7 +51,16 @@ cp .env.prod.example .env.prod.local && chmod 600 .env.prod.local
 
 Remplissez `.env.prod.local`. Ce fichier contient les secrets : il est ignoré par Git et n'entre pas dans l'image Docker.
 
-HTTPS : avec `COMPOSE_PROFILES=https`, un serveur Caddy obtient et renouvelle le certificat (ports 80 et 443 libres requis). Si le serveur a déjà un reverse proxy, laissez cette valeur vide et dirigez-le vers `127.0.0.1:APP_PORT`, en transmettant `Host`, `X-Forwarded-For` et `X-Forwarded-Proto`.
+Dirigez le reverse proxy vers `APP_BIND:APP_PORT`. Il doit joindre l'application par un réseau privé et transmettre `Host`, `X-Forwarded-For` et `X-Forwarded-Proto`, sans quoi l'adresse de retour de la connexion Google est fausse. Exemple pour Nginx :
+
+```nginx
+location / {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+}
+```
 
 ### 3. Reprendre la base de 2019
 
@@ -62,7 +71,7 @@ docker compose -f compose.prod.yaml --env-file .env.prod.local up -d --wait db
 ```
 
 ```bash
-docker compose -f compose.prod.yaml --env-file .env.prod.local exec -T db sh -c 'mariadb -uweezbadge -p"$MARIADB_PASSWORD" weezbadge' < export-2019.sql
+zcat weezbadge.sql.gz | docker compose -f compose.prod.yaml --env-file .env.prod.local exec -T db sh -c 'mariadb -uweezbadge -p"$MARIADB_PASSWORD" weezbadge'
 ```
 
 L'export doit contenir les tables sans instruction `CREATE DATABASE` ni `USE`. Gardez-le hors du dépôt Git : il contient des données personnelles.
@@ -85,7 +94,7 @@ docker compose -f compose.prod.yaml --env-file .env.prod.local exec -T db sh -c 
 
 Avant une mise à jour, faites une sauvegarde et notez la version en place (`git rev-parse HEAD`). Puis `git pull` et la commande de démarrage ci-dessus.
 
-Pour revenir en arrière : `git checkout` de la version notée, restauration de la sauvegarde avec la commande de l'étape 3, puis la commande de démarrage.
+Pour revenir en arrière : `git checkout` de la version notée, restauration de la sauvegarde avec la commande de l'étape 3 (`cat` au lieu de `zcat` si le fichier n'est pas compressé), puis la commande de démarrage.
 
 ### Journaux
 

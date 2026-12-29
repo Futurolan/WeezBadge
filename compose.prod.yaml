@@ -12,9 +12,7 @@ services:
     environment:
       APP_SECRET: ${APP_SECRET:?}
       DATABASE_URL: mysql://weezbadge:${DB_PASSWORD:?}@db:3306/weezbadge?serverVersion=11.8.0-MariaDB&charset=utf8mb4
-      DEFAULT_URI: https://${APP_HOST:?}
-      SYMFONY_TRUSTED_HOSTS: ^(${APP_HOST:?}|127\.0\.0\.1)$$
-      # Le HTTPS est assuré par le service « https » ci-dessous ou par votre propre reverse proxy.
+      # HTTPS et nom de domaine sont gérés par le reverse proxy, qui doit être sur un réseau privé.
       SYMFONY_TRUSTED_PROXIES: private_ranges
       SYMFONY_TRUSTED_HEADERS: x-forwarded-for,x-forwarded-proto,x-forwarded-port
       OAUTH_GOOGLE_CLIENT_ID: ${OAUTH_GOOGLE_CLIENT_ID:?}
@@ -26,23 +24,10 @@ services:
       FOOTER_TEXT: ${FOOTER_TEXT:-WeezBadge}
       RUN_MIGRATIONS: 1
     ports:
-      - "127.0.0.1:${APP_PORT:-8080}:8080"
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-8080}:8080"
     depends_on:
       db:
         condition: service_healthy
-
-  # Facultatif : HTTPS automatique (Let's Encrypt). Activé par COMPOSE_PROFILES=https.
-  https:
-    image: caddy:2
-    profiles: [https]
-    restart: unless-stopped
-    command: caddy reverse-proxy --from ${APP_HOST:?} --to app:8080
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - caddy:/data
-    depends_on: [app]
 
   db:
     image: mariadb:11.8
@@ -62,4 +47,3 @@ services:
 
 volumes:
   db:
-  caddy:
