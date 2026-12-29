@@ -85,20 +85,38 @@ final class HttpWeezeventClientTest extends AppTestCase
             new JsonMockResponse(['participants' => [['id_participant' => '42']], 'total_added' => 1]),
             new JsonMockResponse(['participants' => [], 'total_deleted' => 1]),
             new JsonMockResponse(['participants' => [], 'total_deleted' => 0]),
-            new JsonMockResponse(['participants' => [['ticket_url' => 'https://www.weezevent.com/badge.pdf']]]),
         );
 
         self::assertSame([42], $client->addParticipants([self::participant()]));
         self::assertTrue($client->deleteParticipant('100', '42'));
         self::assertFalse($client->deleteParticipant('100', '42'));
-        self::assertSame('https://www.weezevent.com/badge.pdf', $client->getBadgeUrl('100', '42'));
 
-        self::assertSame(['POST', 'DELETE', 'DELETE', 'PATCH'], array_column($this->requests, 'method'));
+        self::assertSame(['POST', 'DELETE', 'DELETE'], array_column($this->requests, 'method'));
         self::assertSame(
             ['participants' => [['id_evenement' => 100, 'id_billet' => 1001, 'email' => 'jean@example.org', 'nom' => 'DUPONT', 'prenom' => 'Jean', 'notify' => true, 'form' => ['societe' => 'ACME']]], 'return_ticket_url' => false],
             json_decode(substr($this->requests[0]['body'], \strlen('data=')), true),
         );
         self::assertSame('data={"participants":[{"id_evenement":100,"id_participant":"42"}]}', $this->requests[1]['body']);
+    }
+
+    public function testBadgeUrlIsReadWithoutModifyingTheParticipant(): void
+    {
+        $client = $this->http(
+            new JsonMockResponse(['id_evenement' => '100', 'id_participant' => '42', 'ticket_url' => 'https://www.weezevent.com/badge.pdf']),
+            new JsonMockResponse(['id_participant' => '42', 'ticket_url' => 'http://www.weezevent.com/badge.pdf']),
+            new JsonMockResponse([['id_participant' => '42', 'ticket_url' => 'https://www.weezevent.com/badge.pdf']]),
+            new JsonMockResponse(['id_participant' => '42']),
+            new JsonMockResponse(['id_participant' => '42', 'ticket_url' => 'javascript:alert(1)']),
+        );
+
+        self::assertSame('https://www.weezevent.com/badge.pdf', $client->getBadgeUrl('100', '42'));
+        self::assertSame('http://www.weezevent.com/badge.pdf', $client->getBadgeUrl('100', '42'));
+        self::assertSame('https://www.weezevent.com/badge.pdf', $client->getBadgeUrl('100', '42'));
+        self::assertNull($client->getBadgeUrl('100', '42'));
+        self::assertNull($client->getBadgeUrl('100', '42'));
+
+        self::assertSame(['GET'], array_values(array_unique(array_column($this->requests, 'method'))));
+        self::assertSame('https://api.weezevent.com/v3/evenement/100/participants/42?api_key=CLE-SECRETE&access_token=ancien-jeton&return_ticket_url=1', $this->requests[0]['url']);
     }
 
     public function testPartialCreationIsReported(): void
@@ -130,6 +148,22 @@ final class HttpWeezeventClientTest extends AppTestCase
         } catch (WeezeventException) {
             self::assertCount(4, $this->requests);
         }
+    }
+
+    public function testMissingRightIsNotMistakenForAnInvalidToken(): void
+    {
+        $client = $this->http(new JsonMockResponse(['message' => 'Forbidden', 'code' => 403], ['http_code' => 403]));
+
+        try {
+            $client->getBadgeUrl('100', '42');
+            self::fail('Une erreur était attendue.');
+        } catch (WeezeventException $e) {
+            self::assertStringContainsString("n'en a pas le droit", $e->getMessage());
+            self::assertStringContainsString('Forbidden', $e->getMessage());
+        }
+        // Aucune reconnexion : le jeton reste celui d'avant.
+        self::assertCount(1, $this->requests);
+        self::assertSame('ancien-jeton', $this->parameters->getToken());
     }
 
     public function testErrorsNeverRevealSecrets(): void

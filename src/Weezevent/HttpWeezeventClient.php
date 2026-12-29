@@ -111,13 +111,18 @@ final class HttpWeezeventClient implements WeezeventClient
 
     public function getBadgeUrl(string $eventId, string $participantId): ?string
     {
-        $data = $this->call('PATCH', 'v3/participants', data: [
-            'participants' => [['id_evenement' => (int) $eventId, 'id_participant' => $participantId]],
-            'return_ticket_url' => true,
-        ]);
-        $url = Value::string(Value::rows($data, 'participants')[0] ?? [], 'ticket_url');
+        // Simple lecture : contrairement au PATCH de 2019, elle ne peut pas modifier le participant.
+        $data = $this->call('GET', \sprintf('v3/evenement/%s/participants/%s', rawurlencode($eventId), rawurlencode($participantId)), ['return_ticket_url' => '1']);
+        $participant = array_is_list($data) && \is_array($data[0] ?? null) ? $data[0] : $data;
+        $url = Value::string($participant, 'ticket_url');
+        if (1 === preg_match('#^https?://#i', $url)) {
+            return $url;
+        }
 
-        return str_starts_with($url, 'https://') ? $url : null;
+        // Noms des champs seulement : les valeurs sont des données personnelles.
+        $this->logger->error('Lien PDF absent de la réponse Weezevent.', ['fields' => array_keys($participant), 'empty' => '' === $url]);
+
+        return null;
     }
 
     public function renewToken(): void
@@ -228,7 +233,9 @@ final class HttpWeezeventClient implements WeezeventClient
         if (429 === $status) {
             throw new WeezeventException("Weezevent a bloqué temporairement l'accès (trop de requêtes). Réessayez dans 30 minutes.");
         }
-        if (401 === $status || 'access_token_expired' === $reason || (403 === $status && 403 === Value::int($error, 'code'))) {
+        // Jeton invalide : 403 sur l'ancienne API, mais 401 sur la v3, où un 403 est un manque de droits.
+        $legacyRefusal = !str_starts_with($path, 'v3/') && 403 === $status && 403 === Value::int($error, 'code');
+        if (401 === $status || 'access_token_expired' === $reason || $legacyRefusal) {
             throw new TokenRejectedException("Weezevent refuse le jeton d'accès.");
         }
 
@@ -238,6 +245,11 @@ final class HttpWeezeventClient implements WeezeventClient
             Value::string($error, 'message'),
         );
 
-        throw new WeezeventException('' === $message ? \sprintf('Erreur Weezevent (code %d).', $status) : 'Weezevent : '.mb_substr($message, 0, 300));
+        $message = '' === $message ? \sprintf('Erreur Weezevent (code %d).', $status) : 'Weezevent : '.mb_substr($message, 0, 300);
+        if (403 === $status && str_starts_with($path, 'v3/')) {
+            $message = "Weezevent refuse cette opération : le compte ou la clé API n'en a pas le droit. ".$message;
+        }
+
+        throw new WeezeventException($message);
     }
 }
