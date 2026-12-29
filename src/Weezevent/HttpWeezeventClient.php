@@ -175,9 +175,12 @@ final class HttpWeezeventClient implements WeezeventClient
      */
     private function callWithToken(#[\SensitiveParameter] string $token, string $method, string $path, array $query, ?array $data): array
     {
-        $options = ['query' => ['api_key' => $this->apiKey, 'access_token' => $token, ...$query]];
+        $credentials = ['api_key' => $this->apiKey, 'access_token' => $token];
+        $options = ['query' => [...$credentials, ...$query]];
         if (null !== $data) {
-            $options['body'] = ['data' => json_encode($data, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE)];
+            // La documentation v3 place les accès dans le corps des écritures ; la version de 2019 les
+            // mettait dans l'adresse. Les deux sont envoyés tant qu'aucun n'est confirmé en production.
+            $options['body'] = [...$credentials, 'data' => json_encode($data, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE)];
         }
 
         return $this->send($method, $path, $options);
@@ -247,7 +250,7 @@ final class HttpWeezeventClient implements WeezeventClient
 
         $message = '' === $message ? \sprintf('Erreur Weezevent (code %d).', $status) : 'Weezevent : '.mb_substr($message, 0, 300);
         if (403 === $status && str_starts_with($path, 'v3/')) {
-            $message = "Weezevent refuse cette opération : le compte ou la clé API n'en a pas le droit. ".$message;
+            $message = "Weezevent refuse cette opération (droits du compte, de la clé API ou adresse IP du serveur). ".$message;
         }
 
         throw new WeezeventException($message);

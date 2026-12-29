@@ -92,11 +92,16 @@ final class HttpWeezeventClientTest extends AppTestCase
         self::assertFalse($client->deleteParticipant('100', '42'));
 
         self::assertSame(['POST', 'DELETE', 'DELETE'], array_column($this->requests, 'method'));
+        parse_str($this->requests[0]['body'], $created);
+        parse_str($this->requests[1]['body'], $deleted);
+        self::assertSame(['CLE-SECRETE', 'ancien-jeton'], [$created['api_key'] ?? null, $created['access_token'] ?? null]);
+        self::assertSame(['CLE-SECRETE', 'ancien-jeton'], [$deleted['api_key'] ?? null, $deleted['access_token'] ?? null]);
+        self::assertIsString($created['data'] ?? null);
         self::assertSame(
             ['participants' => [['id_evenement' => 100, 'id_billet' => 1001, 'email' => 'jean@example.org', 'nom' => 'DUPONT', 'prenom' => 'Jean', 'notify' => true, 'form' => ['societe' => 'ACME']]], 'return_ticket_url' => false],
-            json_decode(substr($this->requests[0]['body'], \strlen('data=')), true),
+            json_decode($created['data'], true),
         );
-        self::assertSame('data={"participants":[{"id_evenement":100,"id_participant":"42"}]}', $this->requests[1]['body']);
+        self::assertSame('{"participants":[{"id_evenement":100,"id_participant":"42"}]}', $deleted['data'] ?? null);
     }
 
     public function testBadgeUrlIsReadWithoutModifyingTheParticipant(): void
@@ -158,7 +163,7 @@ final class HttpWeezeventClientTest extends AppTestCase
             $client->getBadgeUrl('100', '42');
             self::fail('Une erreur était attendue.');
         } catch (WeezeventException $e) {
-            self::assertStringContainsString("n'en a pas le droit", $e->getMessage());
+            self::assertStringContainsString('Weezevent refuse cette opération', $e->getMessage());
             self::assertStringContainsString('Forbidden', $e->getMessage());
         }
         // Aucune reconnexion : le jeton reste celui d'avant.
