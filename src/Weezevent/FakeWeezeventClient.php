@@ -5,6 +5,8 @@ namespace App\Weezevent;
 use App\Weezevent\Dto\Event;
 use App\Weezevent\Dto\EventTickets;
 use App\Weezevent\Dto\Participant;
+use App\Weezevent\Dto\ParticipantDetails;
+use App\Weezevent\Dto\ParticipantUpdate;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
@@ -74,7 +76,7 @@ final class FakeWeezeventClient implements WeezeventClient
             $state['participants'][] = self::participant($id, $participant->eventId, $participant->ticketId, $participant->firstName, $participant->lastName, [
                 'Société' => (string) $participant->company,
                 'Fonction' => (string) $participant->position,
-            ]);
+            ], email: $participant->email);
         }
         $this->save($state);
 
@@ -92,6 +94,44 @@ final class FakeWeezeventClient implements WeezeventClient
         $this->save($state);
 
         return 1 === $before - \count($state['participants']);
+    }
+
+    public function getParticipantDetails(string $eventId, string $participantId): ParticipantDetails
+    {
+        $row = $this->load()['participants'][$this->index($eventId, $participantId)];
+        $answers = array_column($row['answers'], 'value', 'label');
+
+        return new ParticipantDetails($row['owner']['email'] ?? '', $row['owner']['last_name'], $row['owner']['first_name'], $answers['Société'] ?? '', $answers['Fonction'] ?? '');
+    }
+
+    public function updateParticipant(string $eventId, string $participantId, ParticipantUpdate $update, bool $notify): void
+    {
+        $state = $this->load();
+        $row = &$state['participants'][$this->index($eventId, $participantId)];
+        foreach (['email' => $update->email, 'last_name' => $update->lastName, 'first_name' => $update->firstName] as $key => $value) {
+            $row['owner'][$key] = $value ?? $row['owner'][$key] ?? '';
+        }
+        $answers = array_filter(['Société' => $update->company, 'Fonction' => $update->position], static fn (?string $value) => null !== $value)
+            + array_column($row['answers'], 'value', 'label');
+        $row['answers'] = array_map(static fn (string $label, string $value) => ['label' => $label, 'value' => $value], array_keys($answers), $answers);
+        if ($notify) {
+            $state['sent'][] = $row['owner']['email'];
+        }
+        $this->save($state);
+    }
+
+    /** @return list<string> les adresses à qui un badge a été renvoyé */
+    public function sentTo(): array
+    {
+        return $this->load()['sent'] ?? [];
+    }
+
+    private function index(string $eventId, string $participantId): int
+    {
+        return array_find_key(
+            $this->load()['participants'],
+            static fn (array $row) => (string) $row['id_participant'] === $participantId && (string) $row['id_event'] === $eventId,
+        ) ?? throw new WeezeventException('Weezevent : participant introuvable.');
     }
 
     public function getBadgeUrl(string $eventId, string $participantId): string
@@ -131,14 +171,14 @@ final class FakeWeezeventClient implements WeezeventClient
      *
      * @return array<string, mixed>
      */
-    private static function participant(int $id, int $eventId, int $ticketId, string $firstName, string $lastName, array $answers = [], ?string $team = null): array
+    private static function participant(int $id, int $eventId, int $ticketId, string $firstName, string $lastName, array $answers = [], ?string $team = null, ?string $email = null): array
     {
         return [
             'id_participant' => $id,
             'id_event' => $eventId,
             'id_ticket' => (string) $ticketId,
             'create_date' => '2026-12-01 10:00:00',
-            'owner' => ['first_name' => $firstName, 'last_name' => $lastName],
+            'owner' => ['first_name' => $firstName, 'last_name' => $lastName, 'email' => $email ?? 'participant-'.$id.'@example.org'],
             'answers' => array_map(static fn (string $label, string $value) => ['label' => $label, 'value' => $value], array_keys($answers), $answers),
             'buyer' => null === $team ? null : ['id_acheteur' => abs(crc32($team)), 'answers' => [['label' => "Dénomination de l'équipe", 'value' => $team]]],
         ];

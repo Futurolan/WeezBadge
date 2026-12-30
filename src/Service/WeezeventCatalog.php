@@ -4,53 +4,112 @@ namespace App\Service;
 
 use App\Weezevent\Dto\Event;
 use App\Weezevent\Dto\EventTickets;
+use App\Weezevent\Dto\Participant;
 use App\Weezevent\WeezeventClient;
 use Symfony\Contracts\Cache\CacheInterface;
 use Symfony\Contracts\Cache\ItemInterface;
 
-/** Événements et catégories, gardés une minute : chaque page les affiche dans le menu. */
+/**
+ * Lectures Weezevent gardées en cache et partagées entre tous les utilisateurs.
+ *
+ * Chaque liste est rangée sous un numéro de version tiré au hasard. La vider
+ * revient à oublier ce numéro : une lecture commencée avant une modification
+ * se range alors sous l'ancien, que plus personne ne consulte.
+ */
 final readonly class WeezeventCatalog
 {
-    private const int TTL = 60;
+    /** Tout ce qui contient des badges ou leur nombre. */
+    private const int TTL = 120;
+    /** Noms et dates des événements. */
+    private const int EVENT_TTL = 3600;
+    private const int VERSION_TTL = 86400;
 
     public function __construct(private WeezeventClient $client, private CacheInterface $cache)
     {
     }
 
-    /** @return list<Event> */
-    public function events(bool $includeClosed = false): array
+    /** @return list<Event> les événements ouverts, avec leur nombre de participants */
+    public function events(): array
     {
-        return $this->cache->get('weezevent.events.'.($includeClosed ? 'all' : 'open'), function (ItemInterface $item) use ($includeClosed) {
-            $item->expiresAfter(self::TTL);
-
-            return $this->client->getEvents($includeClosed);
-        });
+        return $this->read('events.open', self::TTL, fn () => $this->client->getEvents(false));
     }
 
+    /** Pour son nom et ses dates : le nombre de participants peut dater d'une heure. */
     public function event(string $eventId): ?Event
     {
-        return array_find($this->events(true), static fn (Event $event) => $event->id === $eventId);
+        $events = $this->read('events.all', self::EVENT_TTL, fn () => $this->client->getEvents(true));
+
+        return array_find($events, static fn (Event $event) => $event->id === $eventId);
     }
 
     public function tickets(string $eventId): ?EventTickets
     {
-        return $this->cache->get(self::ticketsKey($eventId), function (ItemInterface $item) use ($eventId) {
-            $item->expiresAfter(self::TTL);
+        return $this->read('tickets.'.$eventId, self::TTL, fn () => $this->client->getEventTickets($eventId));
+    }
 
-            return $this->client->getEventTickets($eventId);
+    /** @return list<Participant> */
+    public function participants(string $ticketId): array
+    {
+        return $this->read('participants.'.$ticketId, self::TTL, fn () => $this->client->getParticipantsByTicket($ticketId));
+    }
+
+    /** À appeler après la modification d'un badge. */
+    public function forgetParticipants(string $ticketId): void
+    {
+        $this->forget('participants.'.$ticketId);
+    }
+
+    /** À appeler après une création ou une suppression : les compteurs changent aussi. */
+    public function forgetTicket(string $eventId, string $ticketId): void
+    {
+        $this->forgetParticipants($ticketId);
+        $this->forget('tickets.'.$eventId);
+        $this->forget('events.open');
+    }
+
+    public function forgetEvents(?string $eventId = null): void
+    {
+        $this->forget('events.open');
+        $this->forget('events.all');
+        if (null !== $eventId) {
+            $this->forget('tickets.'.$eventId);
+        }
+    }
+
+    /**
+     * Une erreur de Weezevent ou une réponse vide (null) n'est jamais gardée.
+     *
+     * @template T
+     *
+     * @param \Closure(): T $load
+     *
+     * @return T
+     */
+    private function read(string $name, int $ttl, \Closure $load): mixed
+    {
+        // La version est lue AVANT les données : c'est ce qui rend l'oubli fiable.
+        $version = $this->cache->get(self::versionKey($name), static function (ItemInterface $item): string {
+            $item->expiresAfter(self::VERSION_TTL);
+
+            return bin2hex(random_bytes(8));
+        });
+
+        return $this->cache->get('weezevent.data.'.hash('xxh128', $name).'.'.$version, static function (ItemInterface $item, bool &$save) use ($ttl, $load): mixed {
+            $item->expiresAfter($ttl);
+            $value = $load();
+            $save = null !== $value;
+
+            return $value;
         });
     }
 
-    /** À appeler après une création ou une suppression, pour que les compteurs soient justes. */
-    public function forget(string $eventId): void
+    private function forget(string $name): void
     {
-        $this->cache->delete(self::ticketsKey($eventId));
-        $this->cache->delete('weezevent.events.all');
-        $this->cache->delete('weezevent.events.open');
+        $this->cache->delete(self::versionKey($name));
     }
 
-    private static function ticketsKey(string $eventId): string
+    private static function versionKey(string $name): string
     {
-        return 'weezevent.tickets.'.hash('xxh128', $eventId);
+        return 'weezevent.version.'.hash('xxh128', $name);
     }
 }

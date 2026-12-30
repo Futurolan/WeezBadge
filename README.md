@@ -119,7 +119,15 @@ docker compose logs -f app
 WeezBadge utilise l'ancienne API de Weezevent, dépréciée depuis le 30 novembre 2026 sans date d'arrêt annoncée. Tous les appels passent par l'interface `src/Weezevent/WeezeventClient.php` : c'est la seule partie à réécrire en cas de changement d'API.
 
 - Le jeton dure un an. L'application le renouvelle quand Weezevent le refuse.
-- Weezevent bloque pendant 30 minutes après 5 connexions échouées ou plus de 600 requêtes par minute. Les lectures sont donc gardées en mémoire 60 secondes.
+- Weezevent bloque pendant 30 minutes après 5 connexions échouées ou plus de 600 requêtes par minute. Les lectures sont donc gardées en cache et partagées entre tous les utilisateurs.
+
+| Donnée | Durée du cache | Vidé par WeezBadge |
+|---|---|---|
+| Badges d'une catégorie | 2 minutes | création, modification, suppression d'un badge |
+| Catégories et compteurs | 2 minutes | création, suppression d'un badge |
+| Nom et dates des événements | 1 heure | choix de la catégorie par défaut |
+
+Le bouton « Actualiser » relit Weezevent tout de suite. Le lien d'un PDF et le formulaire de modification ne passent pas par le cache. Le cache est stocké en fichiers dans le conteneur (`var/share`) : il repart de zéro à chaque mise à jour, et les fichiers expirés, qui contiennent des noms et des e-mails, sont effacés toutes les 10 minutes.
 
 ## Licence
 

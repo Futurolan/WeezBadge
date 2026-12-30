@@ -2,10 +2,13 @@
 
 namespace App\Controller;
 
+use App\Badge\BadgeData;
+use App\Badge\BadgeEdit;
 use App\Badge\BadgeManager;
 use App\Badge\BadgeRequest;
 use App\Badge\CsvParser;
 use App\Badge\ImportRequest;
+use App\Form\BadgeEditFormType;
 use App\Form\BadgeFormType;
 use App\Form\ImportFormType;
 use App\Security\TicketAccess;
@@ -105,6 +108,53 @@ final class BadgeController extends AppController
             return $this->render('badge/badgesImport.html.twig', ['form' => $form]);
         }
         $this->addFlash('success', 1 === \count($badges) ? '1 badge créé.' : \count($badges).' badges créés.');
+
+        return $this->redirectToTicket($ticket);
+    }
+
+    #[Route('/event/{eventID}/ticket/{ticketID}/edit/{participantID}', name: 'editBadgePage', requirements: self::PARTICIPANT_REQUIREMENTS, methods: ['GET', 'POST'])]
+    public function edit(Request $request, string $eventID, string $ticketID, string $participantID, WeezeventClient $client): Response
+    {
+        [$ticket, $participant] = $this->participant($eventID, $ticketID, $participantID);
+        try {
+            $before = $client->getParticipantDetails($ticket->eventId, $participant->id);
+        } catch (WeezeventException $e) {
+            $this->addFlash('error', "Ce badge n'est pas modifiable pour l'instant. ".$e->getMessage());
+
+            return $this->redirectToTicket($ticket);
+        }
+
+        $data = new BadgeEdit(BadgeData::fromParticipant($before));
+        $form = $this->createForm(BadgeEditFormType::class, $data)->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            try {
+                $changed = $this->badges->update($ticket, $participant, $before, $data->badge, $data->notify, $this->currentUser());
+                $this->addFlash('success', match (true) {
+                    !$changed => 'Aucune modification à enregistrer.',
+                    $data->notify => "Badge modifié. L'envoi par e-mail a été demandé à Weezevent.",
+                    default => 'Badge modifié avec succès !',
+                });
+
+                return $this->redirectToTicket($ticket);
+            } catch (WeezeventException $e) {
+                $this->addFlash('error', 'Erreur lors de la modification du badge. '.$e->getMessage());
+            }
+        }
+
+        return $this->render('badge/badgeEdit.html.twig', ['form' => $form, 'ticket' => $ticket]);
+    }
+
+    #[Route('/event/{eventID}/ticket/{ticketID}/resend/{participantID}', name: 'resendBadge', requirements: self::PARTICIPANT_REQUIREMENTS, methods: ['POST'])]
+    #[IsCsrfTokenValid('resend-badge')]
+    public function resend(string $eventID, string $ticketID, string $participantID): Response
+    {
+        [$ticket, $participant] = $this->participant($eventID, $ticketID, $participantID);
+        try {
+            $this->badges->resend($participant, $this->currentUser());
+            $this->addFlash('success', "L'envoi du badge par e-mail a été demandé à Weezevent.");
+        } catch (WeezeventException $e) {
+            $this->addFlash('error', "Erreur lors de l'envoi du badge. ".$e->getMessage());
+        }
 
         return $this->redirectToTicket($ticket);
     }

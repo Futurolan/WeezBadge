@@ -3,12 +3,27 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.min.css';
 import './styles/app.css';
 
-// Fenêtre de suppression : elle vise le badge dont on a cliqué la corbeille.
-document.getElementById('deleteModal')?.addEventListener('show.bs.modal', (event) => {
-    const modal = event.currentTarget;
-    modal.querySelector('form').action = event.relatedTarget.dataset.url;
-    modal.querySelector('[data-name]').textContent = event.relatedTarget.dataset.name;
-});
+// Fenêtres de suppression et de renvoi : elles visent le badge dont on a cliqué le bouton.
+for (const modal of document.querySelectorAll('#deleteModal, #resendModal')) {
+    modal.addEventListener('show.bs.modal', (event) => {
+        const { url, name, email } = event.relatedTarget.dataset;
+        modal.querySelector('form').action = url;
+        modal.querySelector('[data-name]').textContent = name;
+        const address = modal.querySelector('[data-email]');
+        if (address) address.textContent = email;
+    });
+}
+
+// Montre la casse des noms dès qu'on quitte un champ modifié. Le serveur applique la même règle (src/Badge/NameCase.php).
+const nameCase = {
+    last: (name) => name.toLocaleUpperCase('fr'),
+    first: (name) => name.toLocaleLowerCase('fr').replace(/(?<![^\s\-'’.])\p{L}/gu, (letter) => letter.toLocaleUpperCase('fr')),
+};
+for (const input of document.querySelectorAll('[data-name-case]')) {
+    input.addEventListener('change', () => {
+        input.value = nameCase[input.dataset.nameCase](input.value.trim().replace(/\s+/g, ' '));
+    });
+}
 
 // Un double clic ne doit pas créer deux fois les mêmes badges.
 for (const form of document.querySelectorAll('form[data-once]')) {

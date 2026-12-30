@@ -29,6 +29,8 @@ final class AdminController extends AppController
         $category = $catalog->tickets($eventId)?->findCategory($categoryId) ?? throw $this->createNotFoundException();
 
         $currentEvent->choose($eventId, $category->id);
+        // Un événement tout juste créé chez Weezevent peut manquer dans la liste gardée une heure.
+        $catalog->forgetEvents();
         $this->addFlash('success', \sprintf('« %s » est maintenant la catégorie par défaut.', $category->name));
 
         return $this->redirectToRoute('eventTicketsListPage', ['eventID' => $eventId]);

@@ -1,7 +1,10 @@
 {% extends 'base.html.twig' %}
 
 {% block body %}
-    <h1 class="mb-4">{{ event.name }}</h1>
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+        <h1 class="mb-0 me-auto">{{ event.name }}</h1>
+        {{ include('events/_refresh.html.twig', {url: path('refreshEvents', {eventID: event.id})}) }}
+    </div>
     {% if event.categories %}
         <p>La catégorie par défaut est celle dont les badges sont proposés dans toute l'application.</p>
     {% endif %}

@@ -2,6 +2,7 @@
 
 namespace App\Badge;
 
+use App\Weezevent\Dto\ParticipantDetails;
 use Symfony\Component\Validator\Constraints as Assert;
 
 final class BadgeData
@@ -27,6 +28,41 @@ final class BadgeData
 
     #[Assert\Length(max: 150)]
     public ?string $position = null;
+
+    /** Relit un participant existant, y compris le pseudonyme rangé avec le prénom. */
+    public static function fromParticipant(ParticipantDetails $participant): self
+    {
+        $badge = new self();
+        $badge->lastName = $participant->lastName;
+        $badge->firstName = $participant->firstName;
+        if (1 === preg_match('/^(.+) «(.+)»$/u', $participant->firstName, $parts)) {
+            [, $badge->firstName, $badge->nickname] = $parts;
+        }
+        $badge->email = $participant->email;
+        $badge->company = $participant->company;
+        $badge->position = $participant->position;
+
+        return $badge;
+    }
+
+    /** Un nom ou un prénom identique à $before n'a pas été touché : il garde sa casse. */
+    public function withNormalizedNames(?self $before = null): self
+    {
+        $badge = clone $this;
+        if (null === $before || $before->lastName !== $this->lastName) {
+            $badge->lastName = NameCase::lastName((string) $this->lastName);
+        }
+        if (null === $before || $before->firstName !== $this->firstName) {
+            $badge->firstName = NameCase::firstName((string) $this->firstName);
+        }
+
+        return $badge;
+    }
+
+    public function firstNameWithNickname(): string
+    {
+        return $this->firstName.(null === $this->nickname || '' === $this->nickname ? '' : ' «'.$this->nickname.'»');
+    }
 
     /** Même calcul que la version de 2019, pour rester comparable aux anciens journaux. */
     public function hash(string $eventId): string

@@ -6,6 +6,8 @@ use App\Weezevent\Dto\Event;
 use App\Weezevent\Dto\EventTickets;
 use App\Weezevent\Dto\NewParticipant;
 use App\Weezevent\Dto\Participant;
+use App\Weezevent\Dto\ParticipantDetails;
+use App\Weezevent\Dto\ParticipantUpdate;
 
 /**
  * Seul point de contact avec Weezevent.
@@ -49,6 +51,16 @@ interface WeezeventClient
      * @throws WeezeventException
      */
     public function deleteParticipant(string $eventId, string $participantId): bool;
+
+    /** @throws WeezeventException */
+    public function getParticipantDetails(string $eventId, string $participantId): ParticipantDetails;
+
+    /**
+     * Ne modifie que les champs fournis. Avec $notify, Weezevent envoie le badge par e-mail au participant.
+     *
+     * @throws WeezeventException
+     */
+    public function updateParticipant(string $eventId, string $participantId, ParticipantUpdate $update, bool $notify): void;
 
     /** @throws WeezeventException */
     public function getBadgeUrl(string $eventId, string $participantId): ?string;

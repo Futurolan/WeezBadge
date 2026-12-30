@@ -3,6 +3,7 @@
 {% block body %}
     <div class="d-flex flex-wrap align-items-center gap-3 mb-4">
         <h1 class="mb-0 me-auto">{{ ticket.name|title }} ({{ teams is null ? count : teams|length ~ ' équipes, ' ~ count ~ ' joueurs' }})</h1>
+        {{ include('events/_refresh.html.twig', {url: path('refreshTicket', {eventID: eventId, ticketID: ticket.id})}) }}
         {% if canCreate %}
             <a href="{{ path('newBadgePage', {ticket: ticket.id}) }}" class="btn btn-primary"><i class="bi bi-plus-circle" aria-hidden="true"></i> Ajouter un badge</a>
         {% endif %}
@@ -20,6 +21,23 @@
             </details>
         {% endfor %}
     {% endif %}
+
+    <div class="modal fade" id="resendModal" tabindex="-1" aria-labelledby="resendModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <form method="post" class="modal-content" data-once>
+                <input type="hidden" name="_token" value="{{ csrf_token('resend-badge') }}">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="resendModalLabel">Renvoyer un badge</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">Demander à Weezevent de renvoyer le badge de <strong data-name></strong> à <strong class="text-break" data-email></strong> ?</div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button class="btn btn-primary">Renvoyer</button>
+                </div>
+            </form>
+        </div>
+    </div>
 
     <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
         <div class="modal-dialog">
