@@ -1,5 +1,9 @@
 details > summary { cursor: pointer; }
 
+/* Boutons de la page Administration : tous de la même taille, deux par ligne sur mobile. */
+.admin-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 14rem)); grid-auto-rows: 1fr; gap: 1rem; }
+@media (min-width: 768px) { .admin-tiles { grid-template-columns: repeat(4, minmax(0, 14rem)); } }
+
 /* Mode sombre : bleu, rouge et gris éclaircis pour rester lisibles sur fond foncé. */
 [data-bs-theme="dark"] .btn-outline-primary { --bs-btn-color: #6ea8fe; --bs-btn-border-color: #6ea8fe; }
 [data-bs-theme="dark"] .btn-outline-danger { --bs-btn-color: #ea868f; --bs-btn-border-color: #ea868f; }
