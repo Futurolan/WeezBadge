@@ -2,6 +2,8 @@
 
 namespace App\Tests\Security;
 
+use App\Entity\JournalEntry;
+use App\Journal\Action;
 use App\Security\AccountRefusedException;
 use App\Security\GoogleAccountLinker;
 use App\Security\Level;
@@ -77,6 +79,7 @@ final class GoogleAccountLinkerTest extends AppTestCase
         self::assertResponseRedirects('/');
         $this->client->followRedirect();
         self::assertResponseIsSuccessful();
+        self::assertSame(Action::Login, $this->em->getRepository(JournalEntry::class)->findOneBy([])?->getAction());
     }
 
     public function testForgedStateIsRefused(): void

@@ -22,15 +22,15 @@ final readonly class GoogleAccountLinker
     {
         $email = mb_strtolower(trim($email));
         if ('' === $googleId || '' === $email || !$emailVerified) {
-            throw new AccountRefusedException("L'adresse de ce compte Google n'est pas vérifiée.");
+            throw new AccountRefusedException("L'adresse de ce compte Google n'est pas vérifiée.", $email);
         }
 
-        $isSuperAdmin = $email === mb_strtolower(trim($this->superAdminEmail));
+        $isSuperAdmin = $this->isMainSuperAdmin($email);
         $user = $this->users->findOneBy(['googleId' => $googleId]) ?? $this->users->findOneBy(['email' => $email]);
 
         if (null === $user) {
             if (!$isSuperAdmin) {
-                throw new AccountRefusedException("Ce compte n'a pas accès à WeezBadge. Demandez à un super admin de l'ajouter.");
+                throw new AccountRefusedException("Ce compte n'a pas accès à WeezBadge. Demandez à un super admin de l'ajouter.", $email);
             }
             $user = new User();
             $user->setEmail($email);
@@ -38,7 +38,7 @@ final readonly class GoogleAccountLinker
             $this->em->persist($user);
         } elseif (null !== $user->getGoogleId() && $user->getGoogleId() !== $googleId) {
             // Même adresse, autre compte Google : l'adresse a pu être réattribuée à quelqu'un d'autre.
-            throw new AccountRefusedException('Cette adresse est liée à un autre compte Google. Demandez à un super admin de réinitialiser le lien.');
+            throw new AccountRefusedException('Cette adresse est liée à un autre compte Google. Demandez à un super admin de réinitialiser le lien.', $email);
         }
 
         if ($isSuperAdmin) {
@@ -48,5 +48,11 @@ final readonly class GoogleAccountLinker
         $this->em->flush();
 
         return $user;
+    }
+
+    /** Le compte SUPER_ADMIN_EMAIL du serveur, recréé à chaque connexion : le supprimer n'aurait aucun effet. */
+    public function isMainSuperAdmin(string $email): bool
+    {
+        return $email === mb_strtolower(trim($this->superAdminEmail));
     }
 }

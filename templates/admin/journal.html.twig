@@ -1,0 +1,83 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <h1 class="mb-2">Journal</h1>
+    <p class="text-body-secondary">Les actions de tous les utilisateurs, effacées après 12 mois. Les simples consultations de pages n'y figurent pas.</p>
+
+    <form method="get" action="{{ path('adminJournalPage') }}" class="row g-2 align-items-end mb-4">
+        <div class="col-12 col-sm-6 col-xl-3">
+            <label class="form-label" for="actor">Utilisateur</label>
+            <select class="form-select" id="actor" name="actor">
+                <option value="">Tous</option>
+                {% for email, name in actors %}
+                    <option value="{{ email }}"{{ email == filter.actor ? ' selected' }}>{{ name }} ({{ email }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-12 col-sm-6 col-xl-2">
+            <label class="form-label" for="action">Action</label>
+            <select class="form-select" id="action" name="action">
+                <option value="">Toutes</option>
+                {% for action in actions %}
+                    <option value="{{ action.value }}"{{ action == filter.action ? ' selected' }}>{{ action.label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div class="col-6 col-xl-2">
+            <label class="form-label" for="from">Du</label>
+            <input class="form-control" type="date" id="from" name="from" value="{{ filter.from ? filter.from|date('Y-m-d') }}">
+        </div>
+        <div class="col-6 col-xl-2">
+            <label class="form-label" for="to">Au</label>
+            <input class="form-control" type="date" id="to" name="to" value="{{ filter.to ? filter.to|date('Y-m-d') }}">
+        </div>
+        <div class="col-12 col-sm-6 col-xl">
+            <label class="form-label" for="text">Recherche</label>
+            <input class="form-control" type="search" id="text" name="text" value="{{ filter.text }}" placeholder="Nom, e-mail, catégorie…">
+        </div>
+        <div class="col-auto d-flex gap-2">
+            <button class="btn btn-primary">Filtrer</button>
+            {% if filter.toQuery %}<a href="{{ path('adminJournalPage') }}" class="btn btn-outline-secondary">Tout afficher</a>{% endif %}
+        </div>
+    </form>
+
+    {% if entries is empty %}
+        <div class="alert alert-primary">{{ filter.toQuery ? 'Aucune action ne correspond à ces critères.' : 'Aucune action enregistrée pour le moment.' }}</div>
+    {% else %}
+        <p>{{ count }} action{{ count > 1 ? 's' }}</p>
+        <div class="table-responsive">
+            <table class="table table-striped align-top">
+                <thead>
+                    <tr><th scope="col">Date</th><th scope="col">Utilisateur</th><th scope="col">Action</th><th scope="col">Concerne</th><th scope="col">Détails</th></tr>
+                </thead>
+                <tbody>
+                    {% for entry in entries %}
+                        <tr>
+                            <td class="text-nowrap">{{ entry.date|date('d/m/Y H:i:s') }}</td>
+                            <td>{{ entry.actorName ?? 'Inconnu' }}{% if entry.actorEmail %}<div class="small text-body-secondary text-break">{{ entry.actorEmail }}</div>{% endif %}</td>
+                            <td>{{ entry.action.label }}{% if entry.failed and entry.action.value != 'login_refused' %} <span class="badge text-bg-danger">Échec</span>{% endif %}</td>
+                            <td class="text-break">{{ entry.target }}{% if entry.category %}<div class="small text-body-secondary">{{ entry.category }}</div>{% endif %}</td>
+                            <td class="small text-break">
+                                {% if entry.details|length > 5 %}
+                                    <details>
+                                        <summary>Voir le détail</summary>
+                                        {% for line in entry.details %}<div>{{ line }}</div>{% endfor %}
+                                    </details>
+                                {% else %}
+                                    {% for line in entry.details %}<div>{{ line }}</div>{% endfor %}
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if pages > 1 %}
+            <nav class="d-flex justify-content-center align-items-center gap-3" aria-label="Pages du journal">
+                {% if page > 1 %}<a class="btn btn-outline-primary" rel="prev" href="{{ path('adminJournalPage', filter.toQuery|merge({page: page - 1})) }}">Plus récentes</a>{% endif %}
+                <span>Page {{ page }} sur {{ pages }}</span>
+                {% if page < pages %}<a class="btn btn-outline-primary" rel="next" href="{{ path('adminJournalPage', filter.toQuery|merge({page: page + 1})) }}">Plus anciennes</a>{% endif %}
+            </nav>
+        {% endif %}
+    {% endif %}
+{% endblock %}
