@@ -101,7 +101,7 @@ final class BadgeController extends AppController
         }
 
         try {
-            $this->badges->create($ticket, $badges, $data->notify, $this->currentUser());
+            $this->badges->create($ticket, $badges, $data->notify, $this->currentUser(), import: true);
         } catch (WeezeventException $e) {
             $this->addFlash('error', "Erreur lors de l'import. ".$e->getMessage());
 
@@ -150,7 +150,7 @@ final class BadgeController extends AppController
     {
         [$ticket, $participant] = $this->participant($eventID, $ticketID, $participantID);
         try {
-            $this->badges->resend($participant, $this->currentUser());
+            $this->badges->resend($ticket, $participant, $this->currentUser());
             $this->addFlash('success', "L'envoi du badge par e-mail a été demandé à Weezevent.");
         } catch (WeezeventException $e) {
             $this->addFlash('error', "Erreur lors de l'envoi du badge. ".$e->getMessage());
@@ -175,15 +175,11 @@ final class BadgeController extends AppController
     }
 
     #[Route('/event/{eventID}/ticket/{ticketID}/pdf/{participantID}', name: 'getPdfBadge', requirements: self::PARTICIPANT_REQUIREMENTS, methods: ['GET'])]
-    public function pdf(string $eventID, string $ticketID, string $participantID, WeezeventClient $client): Response
+    public function pdf(string $eventID, string $ticketID, string $participantID): Response
     {
         [$ticket, $participant] = $this->participant($eventID, $ticketID, $participantID);
         try {
-            $url = $client->getBadgeUrl($ticket->eventId, $participant->id);
-            if (null !== $url) {
-                return $this->redirect($url);
-            }
-            $this->addFlash('error', "Weezevent n'a pas fourni ce badge en PDF.");
+            return $this->redirect($this->badges->download($ticket, $participant, $this->currentUser()));
         } catch (WeezeventException $e) {
             $this->addFlash('error', 'Erreur lors du téléchargement du badge. '.$e->getMessage());
         }

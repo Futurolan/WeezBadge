@@ -9,10 +9,18 @@ Symfony 7.4 LTS, PHP 8.5, MariaDB 11.8, Bootstrap 5. Tout tourne dans Docker.
 | Rôle | Droits |
 | --- | --- |
 | Utilisateur | Les catégories de badges choisies par un super admin |
-| Admin | Toutes les catégories, et le choix de l'événement par défaut |
+| Admin | Toutes les catégories, le choix de l'événement par défaut et le journal |
 | Super admin | Tout, dont les utilisateurs, leurs droits et le jeton Weezevent |
 
 Une personne doit être ajoutée dans **Administration > Utilisateurs** avant sa première connexion. Le compte `SUPER_ADMIN_EMAIL` est créé à sa première connexion.
+
+Un super admin peut supprimer un utilisateur, sauf lui-même et le compte `SUPER_ADMIN_EMAIL`. L'accès est coupé immédiatement, même si la personne est connectée.
+
+## Journal
+
+**Administration > Journal** montre les actions de tous les utilisateurs : connexions, badges (création, import, modification, envoi par e-mail, téléchargement, suppression), utilisateurs et droits, réglages. Les actions refusées par Weezevent y figurent aussi, avec leur erreur. Les consultations de pages n'y sont pas.
+
+Les entrées restent lisibles après la suppression d'un utilisateur. Elles contiennent des noms et des e-mails, jamais de clé ni de jeton, et sont effacées après 12 mois. Pour ajouter une action, voir `src/Journal`.
 
 ## Développement
 
@@ -108,7 +116,7 @@ Mettez le numéro de la version voulue, par exemple `2.0.0`, dans `WEEZBADGE_VER
 
 Si la mise à jour avait modifié la base, arrêtez d'abord l'application avec `docker compose stop app`, puis restaurez la sauvegarde avec la commande de l'étape 2.
 
-### Journaux
+### Journaux techniques
 
 ```bash
 docker compose logs -f app

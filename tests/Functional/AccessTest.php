@@ -10,7 +10,7 @@ final class AccessTest extends AppTestCase
     /** @return iterable<string, array{string}> */
     public static function protectedPages(): iterable
     {
-        foreach (['/', '/events', '/event/100', '/event/100/ticket/1001', '/event/100/ticket/1001/pdf/5001', '/badge/new', '/badge/import', '/admin', '/admin/users', '/admin/apiKey'] as $url) {
+        foreach (['/', '/events', '/event/100', '/event/100/ticket/1001', '/event/100/ticket/1001/pdf/5001', '/badge/new', '/badge/import', '/admin', '/admin/users', '/admin/journal', '/admin/apiKey'] as $url) {
             yield $url => [$url];
         }
     }

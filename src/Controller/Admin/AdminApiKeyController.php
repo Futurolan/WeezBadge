@@ -3,6 +3,8 @@
 namespace App\Controller\Admin;
 
 use App\Controller\AppController;
+use App\Journal\Action;
+use App\Journal\Journal;
 use App\Service\ParameterService;
 use App\Weezevent\WeezeventClient;
 use App\Weezevent\WeezeventException;
@@ -22,12 +24,14 @@ final class AdminApiKeyController extends AppController
 
     #[Route('/admin/regenToken', name: 'adminApiRegenTokenApi', methods: ['POST'])]
     #[IsCsrfTokenValid('renew-token')]
-    public function renew(WeezeventClient $client): Response
+    public function renew(WeezeventClient $client, Journal $journal): Response
     {
         try {
             $client->renewToken();
+            $journal->record($this->currentUser(), Action::TokenRenewed);
             $this->addFlash('success', 'Le jeton Weezevent a été renouvelé.');
         } catch (WeezeventException $e) {
+            $journal->record($this->currentUser(), Action::TokenRenewed, details: [$e->getMessage()], failed: true);
             $this->addFlash('error', $e->getMessage());
         }
 

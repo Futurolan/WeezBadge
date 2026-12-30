@@ -22,9 +22,30 @@
                     <div class="card-footer text-end">
                         {% if level == 'ROLE_USER' %}<a href="{{ path('adminUserAclPage', {id: user.id}) }}" class="btn btn-sm btn-primary">Droits d'accès</a>{% endif %}
                         <a href="{{ path('adminEditUserPage', {id: user.id}) }}" class="btn btn-sm btn-primary">Modifier</a>
+                        {% if user.id not in undeletable %}<button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#deleteModal" data-url="{{ path('adminDeleteUser', {id: user.id}) }}" data-name="{{ user.name }}" data-email="{{ user.email }}" title="Supprimer l'utilisateur" aria-label="Supprimer l'utilisateur {{ user.name }}"><i class="bi bi-trash" aria-hidden="true"></i></button>{% endif %}
                     </div>
                 </div>
             </div>
         {% endfor %}
+    </div>
+
+    <div class="modal fade" id="deleteModal" tabindex="-1" aria-labelledby="deleteModalLabel" aria-hidden="true">
+        <div class="modal-dialog">
+            <form method="post" class="modal-content" data-once>
+                <input type="hidden" name="_token" value="{{ csrf_token('delete-user') }}">
+                <div class="modal-header">
+                    <h2 class="modal-title h5" id="deleteModalLabel">Supprimer un utilisateur</h2>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+                </div>
+                <div class="modal-body">
+                    <p>Supprimer <strong data-name></strong> (<span class="text-break" data-email></span>) ? Cette personne perd l'accès immédiatement, même si elle est connectée.</p>
+                    <p class="mb-0">Les badges qu'elle a créés et ses actions dans le journal sont conservés.</p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annuler</button>
+                    <button class="btn btn-danger">Supprimer</button>
+                </div>
+            </form>
+        </div>
     </div>
 {% endblock %}

@@ -4,6 +4,7 @@
     <h1 class="mb-4">Administration</h1>
     <div class="d-flex flex-wrap gap-3">
         <a href="{{ path('eventsListPage') }}" class="btn btn-outline-primary btn-lg p-4"><i class="bi bi-calendar-event d-block display-4" aria-hidden="true"></i> Événements</a>
+        <a href="{{ path('adminJournalPage') }}" class="btn btn-outline-primary btn-lg p-4"><i class="bi bi-journal-text d-block display-4" aria-hidden="true"></i> Journal</a>
         {% if is_granted('ROLE_SUPER_ADMIN') %}
             <a href="{{ path('adminUsersListPage') }}" class="btn btn-outline-primary btn-lg p-4"><i class="bi bi-people d-block display-4" aria-hidden="true"></i> Utilisateurs</a>
             <a href="{{ path('adminApiKeyPage') }}" class="btn btn-outline-primary btn-lg p-4"><i class="bi bi-key d-block display-4" aria-hidden="true"></i> Jeton Weezevent</a>

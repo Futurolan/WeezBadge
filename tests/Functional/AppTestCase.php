@@ -2,6 +2,7 @@
 
 namespace App\Tests\Functional;
 
+use App\Entity\JournalEntry;
 use App\Entity\Log;
 use App\Entity\Parameter;
 use App\Entity\User;
@@ -25,7 +26,7 @@ abstract class AppTestCase extends WebTestCase
         $this->client = static::createClient();
         $this->client->disableReboot();
         $this->em = self::getContainer()->get(EntityManagerInterface::class);
-        foreach ([Log::class, Parameter::class, User::class] as $class) {
+        foreach ([JournalEntry::class, Log::class, Parameter::class, User::class] as $class) {
             $this->em->createQuery('DELETE FROM '.$class)->execute();
         }
         $this->clearCache();
