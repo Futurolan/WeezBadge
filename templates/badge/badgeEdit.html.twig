@@ -1,0 +1,16 @@
+{% extends 'base.html.twig' %}
+
+{% block body %}
+    <h1 class="mb-4">Modifier un badge</h1>
+    {{ form_start(form, {attr: {'data-once': ''}}) }}
+        {{ form_errors(form) }}
+        <div class="row">
+            {% for field in form.badge %}
+                <div class="col-12 col-md-6">{{ form_row(field) }}</div>
+            {% endfor %}
+        </div>
+        {{ form_row(form.notify) }}
+        <a href="{{ path('eventParticipantsByTicketPage', {eventID: ticket.eventId, ticketID: ticket.ticketId}) }}" class="btn btn-secondary">Retour</a>
+        <button class="btn btn-primary">Enregistrer</button>
+    {{ form_end(form) }}
+{% endblock %}

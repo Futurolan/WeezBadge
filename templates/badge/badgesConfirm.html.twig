@@ -20,10 +20,10 @@
             {{ count > 1 ? count ~ ' badges vont être créés' : '1 badge va être créé' }}{{ notify ? ', et Weezevent enverra un e-mail à chaque destinataire.' : ', sans e-mail aux destinataires.' }}
         </div>
         <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3 mb-4">
-            {% for badge in result.badges %}
+            {% for badge in result.badges|map(badge => badge.withNormalizedNames) %}
                 <div class="col">
                     <div class="card h-100 text-center">
-                        <div class="card-header text-bg-primary">{{ badge.firstName }}{{ badge.nickname ? ' «' ~ badge.nickname ~ '»' }} {{ badge.lastName|upper }}</div>
+                        <div class="card-header text-bg-primary">{{ badge.firstName }}{{ badge.nickname ? ' «' ~ badge.nickname ~ '»' }} {{ badge.lastName }}</div>
                         <div class="card-body">
                             <div class="fw-bold">{{ badge.company }}</div>
                             <div>{{ badge.position }}</div>

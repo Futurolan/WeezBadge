@@ -5,6 +5,8 @@ namespace App\Tests\Weezevent;
 use App\Service\ParameterService;
 use App\Tests\Functional\AppTestCase;
 use App\Weezevent\Dto\NewParticipant;
+use App\Weezevent\Dto\ParticipantDetails;
+use App\Weezevent\Dto\ParticipantUpdate;
 use App\Weezevent\HttpWeezeventClient;
 use App\Weezevent\WeezeventException;
 use Psr\Log\AbstractLogger;
@@ -122,6 +124,29 @@ final class HttpWeezeventClientTest extends AppTestCase
 
         self::assertSame(['GET'], array_values(array_unique(array_column($this->requests, 'method'))));
         self::assertSame('https://api.weezevent.com/v3/evenement/100/participants/42?api_key=CLE-SECRETE&access_token=ancien-jeton&return_ticket_url=1', $this->requests[0]['url']);
+    }
+
+    public function testUpdateOnlySendsGivenFields(): void
+    {
+        $updated = ['participants' => [['id_participant' => '42']], 'total_added' => 1];
+        $client = $this->http(
+            new JsonMockResponse(['id_participant' => '42', 'email' => 'jean@example.org', 'nom' => 'DUPONT', 'prenom' => 'Jean', 'form' => ['societe' => 'ACME', 'autre' => 'x']]),
+            new JsonMockResponse($updated),
+            new JsonMockResponse($updated),
+            new JsonMockResponse(['participants' => [], 'total_added' => 0]),
+        );
+
+        self::assertEquals(new ParticipantDetails('jean@example.org', 'DUPONT', 'Jean', 'ACME', ''), $client->getParticipantDetails('100', '42'));
+        self::assertStringContainsString('&loadFormAnswers=1', $this->requests[0]['url']);
+
+        $client->updateParticipant('100', '42', new ParticipantUpdate(email: 'j@example.org', position: 'Staff'), false);
+        $client->updateParticipant('100', '42', new ParticipantUpdate(), true);
+        self::assertSame(['GET', 'PATCH', 'PATCH'], array_column($this->requests, 'method'));
+        self::assertStringContainsString('data={"participants":[{"id_evenement":100,"id_participant":"42","email":"j@example.org","form":{"fonction":"Staff"},"notify":false}]}', $this->requests[1]['body']);
+        self::assertStringContainsString('data={"participants":[{"id_evenement":100,"id_participant":"42","notify":true}]}', $this->requests[2]['body']);
+
+        $this->expectException(WeezeventException::class);
+        $client->updateParticipant('100', '42', new ParticipantUpdate(), true);
     }
 
     public function testPartialCreationIsReported(): void

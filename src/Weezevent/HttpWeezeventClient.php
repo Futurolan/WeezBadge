@@ -7,6 +7,8 @@ use App\Weezevent\Dto\Event;
 use App\Weezevent\Dto\EventTickets;
 use App\Weezevent\Dto\NewParticipant;
 use App\Weezevent\Dto\Participant;
+use App\Weezevent\Dto\ParticipantDetails;
+use App\Weezevent\Dto\ParticipantUpdate;
 use App\Weezevent\Dto\Value;
 use Psr\Cache\CacheItemPoolInterface;
 use Psr\Log\LoggerInterface;
@@ -109,11 +111,33 @@ final class HttpWeezeventClient implements WeezeventClient
         return 1 === Value::int($data, 'total_deleted');
     }
 
+    public function getParticipantDetails(string $eventId, string $participantId): ParticipantDetails
+    {
+        return ParticipantDetails::fromArray($this->participant($eventId, $participantId, ['loadFormAnswers' => '1']));
+    }
+
+    public function updateParticipant(string $eventId, string $participantId, ParticipantUpdate $update, bool $notify): void
+    {
+        // PATCH et non POST : un POST effacerait les champs non transmis.
+        $data = $this->call('PATCH', 'v3/participants', data: [
+            'participants' => [[
+                'id_evenement' => (int) $eventId,
+                'id_participant' => $participantId,
+                ...$update->toArray(),
+                // « notify » n'est documenté que pour un ajout : son effet sur un PATCH reste à confirmer en production.
+                'notify' => $notify,
+            ]],
+        ]);
+
+        if ([] === Value::rows($data, 'participants') && 0 === Value::int($data, 'total_added')) {
+            throw new WeezeventException("Weezevent n'a pas confirmé la modification.");
+        }
+    }
+
     public function getBadgeUrl(string $eventId, string $participantId): ?string
     {
         // Simple lecture : contrairement au PATCH de 2019, elle ne peut pas modifier le participant.
-        $data = $this->call('GET', \sprintf('v3/evenement/%s/participants/%s', rawurlencode($eventId), rawurlencode($participantId)), ['return_ticket_url' => '1']);
-        $participant = array_is_list($data) && \is_array($data[0] ?? null) ? $data[0] : $data;
+        $participant = $this->participant($eventId, $participantId, ['return_ticket_url' => '1']);
         $url = Value::string($participant, 'ticket_url');
         if (1 === preg_match('#^https?://#i', $url)) {
             return $url;
@@ -144,6 +168,18 @@ final class HttpWeezeventClient implements WeezeventClient
         }
         $this->parameters->set(ParameterService::API_TOKEN, $token);
         $this->logger->info('Jeton Weezevent renouvelé.');
+    }
+
+    /**
+     * @param array<string, string> $query
+     *
+     * @return array<mixed>
+     */
+    private function participant(string $eventId, string $participantId, array $query): array
+    {
+        $data = $this->call('GET', \sprintf('v3/evenement/%s/participants/%s', rawurlencode($eventId), rawurlencode($participantId)), $query);
+
+        return array_is_list($data) && \is_array($data[0] ?? null) ? $data[0] : $data;
     }
 
     /**

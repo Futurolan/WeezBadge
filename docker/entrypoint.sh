@@ -17,4 +17,10 @@ if [ "${RUN_MIGRATIONS:-0}" = "1" ]; then
     done
     php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
 fi
+# Les listes en cache contiennent des noms et des e-mails : celles qui ont expiré sont effacées du disque.
+if [ "$1" = "apache2-foreground" ]; then
+    while sleep "${CACHE_PRUNE_INTERVAL:-600}"; do
+        php bin/console cache:pool:prune -q || echo "Nettoyage du cache impossible." >&2
+    done &
+fi
 exec docker-php-entrypoint "$@"

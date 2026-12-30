@@ -6,7 +6,9 @@
             <div class="card h-100">
                 <div class="card-header text-bg-primary d-flex align-items-center gap-1">
                     <span class="me-auto">{{ name }}</span>
-                    <a href="{{ path('getPdfBadge', route) }}" class="btn btn-sm btn-light" title="Télécharger le badge" aria-label="Télécharger le badge de {{ name }}"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></a>
+                    <a href="{{ path('getPdfBadge', route) }}" class="btn btn-sm btn-success" title="Télécharger le badge" aria-label="Télécharger le badge de {{ name }}"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i></a>
+                    <a href="{{ path('editBadgePage', route) }}" class="btn btn-sm btn-success" title="Modifier le badge" aria-label="Modifier le badge de {{ name }}"><i class="bi bi-pencil" aria-hidden="true"></i></a>
+                    <button type="button" class="btn btn-sm btn-success" data-bs-toggle="modal" data-bs-target="#resendModal" data-url="{{ path('resendBadge', route) }}" data-name="{{ name }}" data-email="{{ participant.email ?: 'l\'adresse enregistrée chez Weezevent' }}" title="Renvoyer par e-mail" aria-label="Renvoyer par e-mail le badge de {{ name }}"><i class="bi bi-envelope" aria-hidden="true"></i></button>
                     <button type="button" class="btn btn-sm btn-danger" data-bs-toggle="modal" data-bs-target="#deleteModal" data-url="{{ path('deleteParticipant', route) }}" data-name="{{ name }}" title="Supprimer le badge" aria-label="Supprimer le badge de {{ name }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
                 </div>
                 <div class="card-body">
